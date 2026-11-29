@@ -1,0 +1,118 @@
+<?php
+require __DIR__ . '/../src/bootstrap.php';
+require __DIR__ . '/../src/outfit_engine.php';
+require __DIR__ . '/../src/layout.php';
+
+$userId = require_login();
+$pdo = db();
+
+// Tombol "Acak ulang" cuma menggeser pemecah seri, tidak mengubah skor.
+$seed = max(0, min(999, (int) ($_GET['v'] ?? 0)));
+
+$stmt = $pdo->prepare(
+    'SELECT i.id, i.name, i.color, i.season, i.image, i.is_laundry,
+            c.name AS category_name, MAX(w.worn_on) AS last_worn
+     FROM items i
+     JOIN categories c ON c.id = i.category_id
+     LEFT JOIN wear_logs w ON w.item_id = i.id
+     WHERE i.user_id = ?
+     GROUP BY i.id'
+);
+$stmt->execute([$userId]);
+$items = $stmt->fetchAll();
+
+// Kombinasi yang dipakai bersamaan belakangan, dipakai untuk menghindari
+// menyarankan padanan yang itu-itu saja.
+$since = date('Y-m-d', strtotime('-' . OUTFIT_RECENT_DAYS . ' days'));
+$stmt = $pdo->prepare(
+    'SELECT w.worn_on, w.item_id
+     FROM wear_logs w
+     JOIN items i ON i.id = w.item_id
+     WHERE i.user_id = ? AND w.worn_on >= ?'
+);
+$stmt->execute([$userId, $since]);
+
+$recentCombos = [];
+foreach ($stmt->fetchAll() as $row) {
+    $recentCombos[$row['worn_on']][] = (int) $row['item_id'];
+}
+$recentCombos = array_values($recentCombos);
+
+$season = outfit_current_season();
+$outfits = suggest_outfits($items, [
+    'season' => $season,
+    'recent_combos' => $recentCombos,
+    'seed' => $seed,
+], 3);
+
+// Untuk pesan kosong yang menjelaskan apa yang sebenarnya kurang.
+$clean = array_filter($items, fn($i) => empty($i['is_laundry']));
+$slots = array_count_values(array_filter(
+    array_map(fn($i) => outfit_slot_of((string) $i['category_name']), $clean)
+));
+
+render_header('Outfit');
+?>
+<p class="eyebrow rv">Rekomendasi</p>
+<h1 class="page-title rv">Pakai apa hari ini?</h1>
+<p class="muted center rv">
+  Disusun dari isi lemarimu, musim <?= e(strtolower($season)) ?>, dan pakaian yang sudah lama menganggur.
+  Yang sedang dicuci tidak ikut.
+</p>
+
+<?php if ($outfits): ?>
+  <div class="filters rv">
+    <a class="btn-link" href="outfit.php?v=<?= ($seed + 1) % 1000 ?>">Acak ulang</a>
+  </div>
+
+  <?php foreach ($outfits as $index => $outfit): ?>
+    <section class="outfit rv">
+      <div class="section-head">
+        <h2>Pilihan <?= $index + 1 ?></h2>
+        <span class="count"><?= count($outfit['items']) ?> item</span>
+      </div>
+
+      <div class="outfit-items">
+        <?php foreach ($outfit['items'] as $item): ?>
+          <figure>
+            <?php if ($item['image']): ?>
+              <img src="uploads/<?= e($item['image']) ?>" alt="" loading="lazy">
+            <?php else: ?>
+              <div class="noimg">Tanpa foto</div>
+            <?php endif; ?>
+            <figcaption>
+              <strong><?= e($item['name']) ?></strong>
+              <span><?= e($item['category_name']) ?></span>
+            </figcaption>
+          </figure>
+        <?php endforeach; ?>
+      </div>
+
+      <ul class="outfit-why">
+        <?php foreach ($outfit['reasons'] as $reason): ?>
+          <li><?= e($reason) ?></li>
+        <?php endforeach; ?>
+      </ul>
+    </section>
+  <?php endforeach; ?>
+
+<?php else: ?>
+  <div class="panel rv">
+    <p class="center">Belum bisa menyusun outfit.</p>
+    <p class="muted center">
+      <?php if (!$items): ?>
+        Lemarimu masih kosong. <a href="item_form.php">Tambah pakaian dulu</a>.
+      <?php elseif (empty($slots['top']) && empty($slots['dress'])): ?>
+        Tidak ada atasan yang siap pakai. Tambahkan atasan, atau tandai yang sudah dicuci
+        di <a href="index.php">halaman Lemari</a>.
+      <?php elseif (empty($slots['bottom']) && empty($slots['dress'])): ?>
+        Tidak ada bawahan yang siap pakai. Tambahkan bawahan, atau tandai yang sudah dicuci
+        di <a href="index.php">halaman Lemari</a>.
+      <?php else: ?>
+        Kombinasinya belum cukup. Coba tambah pakaian, atau tandai yang sudah dicuci
+        di <a href="index.php">halaman Lemari</a>.
+      <?php endif; ?>
+    </p>
+  </div>
+<?php endif; ?>
+<?php render_footer();

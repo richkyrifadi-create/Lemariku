@@ -461,6 +461,69 @@ label input, label select, label textarea {
 .count-short { color: var(--danger); }
 .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 
+/* ---------- rekomendasi outfit ---------- */
+.outfit { margin-bottom: clamp(36px, 5vw, 64px); }
+.outfit-items {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: clamp(12px, 1.8vw, 24px);
+}
+.outfit-items figure {
+  margin: 0;
+  flex: 0 1 190px;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+/* height:auto penting: tanpa itu, height:100% warisan .noimg bentrok
+   dengan aspect-ratio, kotak foto jadi beda tinggi dan teks alasan
+   naik menimpa keterangan pakaian. */
+.outfit-items figure > img,
+.outfit-items figure > .noimg {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  background: var(--card);
+}
+.outfit-items figcaption { padding-top: 11px; }
+.outfit-items figcaption strong { display: block; font-size: 14px; font-weight: 700; }
+.outfit-items figcaption span {
+  display: block;
+  margin-top: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--mid);
+}
+.outfit-why {
+  list-style: none;
+  margin: clamp(16px, 2vw, 22px) auto 0;
+  padding: 0;
+  max-width: 620px;
+  text-align: center;
+}
+.outfit-why li {
+  font-size: 12px;
+  color: var(--mid);
+  line-height: 1.7;
+}
+.outfit-why li + li { border-top: 1px solid var(--line); padding-top: 7px; margin-top: 7px; }
+
+.btn-link {
+  display: inline-block;
+  padding: 13px 30px;
+  border: 1px solid var(--ink);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  transition: background .35s var(--ease), color .35s var(--ease);
+}
+@media (hover: hover) { .btn-link:hover { background: var(--ink); color: var(--bone); } }
+
 /* ---------- footer ---------- */
 .sitefoot {
   border-top: 1px solid var(--line);

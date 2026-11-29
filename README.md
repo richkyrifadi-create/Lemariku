@@ -13,6 +13,9 @@ Dibangun dengan PHP native (PDO) dan MySQL, tanpa framework.
 - Lemari terbagi per kategori, tiap kategori punya section dan jumlah itemnya sendiri
 - Statistik: jumlah item, perlu dicuci, jumlah yang jarang dipakai (90 hari), total nilai, dan cost per wear
 - Pencarian dan filter kategori
+- Rekomendasi outfit dari isi lemari sendiri: menghindari pakaian yang sedang
+  dicuci, mendahulukan yang lama menganggur, mempertimbangkan keserasian warna
+  dan musim, serta menjelaskan alasan tiap rekomendasi
 - Riwayat pemakaian dikelompokkan per tanggal, terisi otomatis dari "Pakai hari ini", dan tiap catatan bisa dihapus kalau salah pencet
 
 ## Menjalankan dengan XAMPP
@@ -65,6 +68,15 @@ users 1───* items *───1 categories
   │          └───* wear_logs      (item_id, worn_on) unik per hari
   │
   └───* feedback  (tabel berdiri sendiri, tidak terikat user)
+```
+
+## Pengujian
+
+Mesin rekomendasi dibuat sebagai fungsi murni tanpa sentuhan database,
+sehingga bisa diuji tanpa server:
+
+```bash
+php tests/outfit_engine_test.php
 ```
 
 ## Keamanan yang sudah diterapkan
