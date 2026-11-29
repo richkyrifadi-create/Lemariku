@@ -10,8 +10,9 @@ $pdo = db();
 $seed = max(0, min(999, (int) ($_GET['v'] ?? 0)));
 
 $stmt = $pdo->prepare(
-    'SELECT i.id, i.name, i.color, i.season, i.image, i.is_laundry,
-            c.name AS category_name, MAX(w.worn_on) AS last_worn
+    'SELECT i.id, i.name, i.brand, i.color, i.season, i.image, i.is_laundry,
+            c.name AS category_name,
+            MAX(w.worn_on) AS last_worn, COUNT(w.id) AS wear_count
      FROM items i
      JOIN categories c ON c.id = i.category_id
      LEFT JOIN wear_logs w ON w.item_id = i.id
@@ -75,15 +76,46 @@ render_header('Outfit');
       <div class="outfit-items">
         <?php foreach ($outfit['items'] as $item): ?>
           <figure>
-            <?php if ($item['image']): ?>
-              <img src="uploads/<?= e($item['image']) ?>" alt="" loading="lazy">
-            <?php else: ?>
-              <div class="noimg">Tanpa foto</div>
-            <?php endif; ?>
-            <figcaption>
-              <strong><?= e($item['name']) ?></strong>
-              <span><?= e($item['category_name']) ?></span>
-            </figcaption>
+            <!-- details/summary: bisa dibuka dengan klik maupun keyboard,
+                 dan tetap berfungsi walau JavaScript mati. -->
+            <details class="spec">
+              <summary>
+                <?php if ($item['image']): ?>
+                  <img src="uploads/<?= e($item['image']) ?>" alt="" loading="lazy">
+                <?php else: ?>
+                  <div class="noimg">Tanpa foto</div>
+                <?php endif; ?>
+                <strong><?= e($item['name']) ?></strong>
+                <span class="spec-cat"><?= e($item['category_name']) ?></span>
+                <span class="spec-hint">Lihat detail</span>
+              </summary>
+
+              <dl class="spec-list">
+                <div>
+                  <dt>Merek</dt>
+                  <dd><?= $item['brand'] ? e($item['brand']) : '—' ?></dd>
+                </div>
+                <div>
+                  <dt>Warna</dt>
+                  <dd><?= $item['color'] ? e($item['color']) : '—' ?></dd>
+                </div>
+                <div>
+                  <dt>Musim</dt>
+                  <dd><?= e($item['season'] ?? 'Semua musim') ?></dd>
+                </div>
+                <div>
+                  <dt>Dipakai</dt>
+                  <dd>
+                    <?= (int) ($item['wear_count'] ?? 0) ?>x<?php
+                    if (!empty($item['last_worn'])) {
+                        echo ' · terakhir ' . e(format_date_id((string) $item['last_worn']));
+                    } ?>
+                  </dd>
+                </div>
+              </dl>
+
+              <a class="spec-edit" href="item_form.php?id=<?= (int) $item['id'] ?>">Ubah detail</a>
+            </details>
           </figure>
         <?php endforeach; ?>
       </div>

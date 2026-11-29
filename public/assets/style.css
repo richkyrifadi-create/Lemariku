@@ -479,17 +479,28 @@ label input, label select, label textarea {
 /* height:auto penting: tanpa itu, height:100% warisan .noimg bentrok
    dengan aspect-ratio, kotak foto jadi beda tinggi dan teks alasan
    naik menimpa keterangan pakaian. */
-.outfit-items figure > img,
-.outfit-items figure > .noimg {
+.outfit-items figure img,
+.outfit-items figure .noimg {
   width: 100%;
   height: auto;
   aspect-ratio: 3 / 4;
   object-fit: cover;
   background: var(--card);
 }
-.outfit-items figcaption { padding-top: 11px; }
-.outfit-items figcaption strong { display: block; font-size: 14px; font-weight: 700; }
-.outfit-items figcaption span {
+/* Item bisa diklik untuk membuka spesifikasinya. */
+.spec summary {
+  display: block;          /* buang segitiga bawaan browser */
+  cursor: pointer;
+  list-style: none;
+}
+.spec summary::-webkit-details-marker { display: none; }
+.spec summary strong {
+  display: block;
+  padding-top: 11px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.spec-cat {
   display: block;
   margin-top: 4px;
   font-size: 10px;
@@ -498,6 +509,54 @@ label input, label select, label textarea {
   text-transform: uppercase;
   color: var(--mid);
 }
+.spec-hint {
+  display: inline-block;
+  margin-top: 8px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--mid);
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 2px;
+}
+.spec-hint::after { content: ' +'; }
+.spec[open] .spec-hint::after { content: ' −'; }
+.spec[open] .spec-hint { color: var(--ink); border-bottom-color: var(--ink); }
+.spec summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+@media (hover: hover) {
+  .spec summary:hover .spec-hint { color: var(--ink); border-bottom-color: var(--ink); }
+}
+
+.spec-list { margin: 14px 0 0; border-top: 1px solid var(--line); }
+.spec-list > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+}
+.spec-list dt {
+  margin: 0;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--mid);
+  white-space: nowrap;
+}
+.spec-list dd { margin: 0; font-size: 12px; text-align: right; }
+.spec-edit {
+  display: inline-block;
+  margin-top: 12px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 2px;
+}
+@media (hover: hover) { .spec-edit:hover { border-bottom-color: var(--ink); } }
 .outfit-why {
   list-style: none;
   margin: clamp(16px, 2vw, 22px) auto 0;
