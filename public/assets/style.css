@@ -520,6 +520,32 @@ label input, label select, label textarea {
   .swatch:hover { border-color: var(--line); }
 }
 
+/* ---------- atribut lanjutan di form pakaian ---------- */
+.advanced { border: 1px solid var(--line); padding: 0 16px; margin: 0 0 16px; }
+.advanced summary {
+  display: block;
+  padding: 13px 0;
+  cursor: pointer;
+  list-style: none;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--mid);
+}
+.advanced summary::-webkit-details-marker { display: none; }
+.advanced summary::after { content: ' +'; }
+.advanced[open] summary::after { content: ' \2212'; }
+.advanced[open] summary { color: var(--ink); border-bottom: 1px solid var(--line); }
+.advanced summary span {
+  font-weight: 400;
+  letter-spacing: .08em;
+  text-transform: none;
+}
+.advanced summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.advanced > .muted { margin: 14px 0 16px; font-size: 12px; line-height: 1.6; }
+.advanced > .row:last-child { margin-bottom: 4px; }
+
 /* ---------- form masukan ---------- */
 .feedback label { margin-bottom: 6px; }
 .feedback input, .feedback select, .feedback textarea { margin-bottom: 18px; }

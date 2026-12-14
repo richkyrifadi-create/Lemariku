@@ -77,7 +77,11 @@ sehingga bisa diuji tanpa server:
 
 ```bash
 php tests/outfit_engine_test.php
+php tests/wardrobe_test.php
 ```
+
+Keduanya berjalan tanpa server dan tanpa MySQL; pengujian repository memakai
+SQLite sementara di memori.
 
 ## Keamanan yang sudah diterapkan
 

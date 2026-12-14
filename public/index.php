@@ -1,5 +1,6 @@
 <?php
 require __DIR__ . '/../src/bootstrap.php';
+require __DIR__ . '/../src/wardrobe_repository.php';
 require __DIR__ . '/../src/layout.php';
 
 $userId = require_login();
@@ -8,30 +9,9 @@ $pdo = db();
 $q = trim((string) ($_GET['q'] ?? ''));
 $catId = (int) ($_GET['category'] ?? 0);
 
-$categories = $pdo->query('SELECT id, name FROM categories ORDER BY name')->fetchAll();
+$categories = wardrobe_categories($pdo);
 
-$sql = 'SELECT i.id, i.name, i.brand, i.color, i.color_accent, i.price, i.image, i.is_laundry,
-               DATE(i.created_at) AS created_on, c.name AS category_name,
-               COUNT(w.id) AS wear_count, MAX(w.worn_on) AS last_worn
-        FROM items i
-        JOIN categories c ON c.id = i.category_id
-        LEFT JOIN wear_logs w ON w.item_id = i.id
-        WHERE i.user_id = ?';
-$params = [$userId];
-if ($q !== '') {
-    $sql .= ' AND (i.name LIKE ? OR i.brand LIKE ? OR i.color LIKE ?)';
-    $like = '%' . $q . '%';
-    array_push($params, $like, $like, $like);
-}
-if ($catId > 0) {
-    $sql .= ' AND i.category_id = ?';
-    $params[] = $catId;
-}
-$sql .= ' GROUP BY i.id ORDER BY i.name';
-
-$stmt = $pdo->prepare($sql);
-$stmt->execute($params);
-$items = $stmt->fetchAll();
+$items = wardrobe_list($pdo, $userId, ['q' => $q, 'category_id' => $catId]);
 
 $cutoff = date('Y-m-d', strtotime('-' . UNUSED_DAYS . ' days'));
 $unusedCount = 0;

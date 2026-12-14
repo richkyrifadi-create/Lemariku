@@ -1,24 +1,26 @@
 <?php
 require __DIR__ . '/../src/bootstrap.php';
+require __DIR__ . '/../src/wardrobe_repository.php';
 require __DIR__ . '/../src/layout.php';
 
 $userId = require_login();
 $pdo = db();
 
-$categories = $pdo->query('SELECT id, name FROM categories ORDER BY name')->fetchAll();
+$categories = wardrobe_categories($pdo);
 $categoryIds = array_map(fn($c) => (int) $c['id'], $categories);
 
 $id = (int) ($_GET['id'] ?? $_POST['id'] ?? 0);
 $item = [
     'id' => 0, 'name' => '', 'brand' => '', 'color' => '', 'color_accent' => '',
     'season' => SEASONS[0], 'category_id' => 0, 'image' => null,
+    // null, bukan nilai bawaan: atribut yang belum diisi harus tetap terbaca
+    // sebagai belum ditentukan, bukan sebagai "biasa saja".
+    'formality' => null, 'style' => null, 'fit' => null, 'pattern' => null,
 ];
 
 if ($id > 0) {
-    $stmt = $pdo->prepare('SELECT * FROM items WHERE id = ? AND user_id = ?');
-    $stmt->execute([$id, $userId]);
-    $found = $stmt->fetch();
-    if (!$found) {
+    $found = wardrobe_find($pdo, $userId, $id);
+    if ($found === null) {
         http_response_code(404);
         exit('Pakaian tidak ditemukan.');
     }
@@ -40,6 +42,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $item['color_accent'] = trim((string) ($_POST['color_accent'] ?? ''));
     $item['season'] = (string) ($_POST['season'] ?? '');
     $item['category_id'] = (int) ($_POST['category_id'] ?? 0);
+
+    // Atribut karakteristik: semuanya opsional, dan dicocokkan ulang di server
+    // terhadap daftar tetap di src/attributes.php. Kosong berarti NULL.
+    foreach ([
+        ['formality', fn($v) => attr_formality($v)],
+        ['style',     fn($v) => attr_pick($v, ITEM_STYLES, 'gaya')],
+        ['fit',       fn($v) => attr_pick($v, ITEM_FITS, 'potongan')],
+        ['pattern',   fn($v) => attr_pick($v, ITEM_PATTERNS, 'motif')],
+    ] as [$field, $validate]) {
+        try {
+            $item[$field] = $validate($_POST[$field] ?? null);
+        } catch (InvalidArgumentException $exception) {
+            $item[$field] = null;
+            $errors[] = $exception->getMessage();
+        }
+    }
 
     $name = $item['name'];
     if ($name === '' || mb_strlen($name) > 120) {
@@ -86,30 +104,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if (!$errors) {
+        $data = [
+            'name' => $name,
+            'brand' => $item['brand'],
+            'color' => $item['color'],
+            'color_accent' => $item['color_accent'],
+            'season' => $item['season'],
+            'formality' => $item['formality'],
+            'style' => $item['style'],
+            'fit' => $item['fit'],
+            'pattern' => $item['pattern'],
+            'category_id' => $item['category_id'],
+        ];
+
         if ($id > 0) {
-            $image = $newImage ?? $item['image'];
-            // price dan purchased_at sengaja tidak disentuh, supaya data lama tetap utuh.
-            $pdo->prepare(
-                'UPDATE items SET name = ?, brand = ?, color = ?, color_accent = ?,
-                                  season = ?, category_id = ?, image = ?
-                 WHERE id = ? AND user_id = ?'
-            )->execute([
-                $name, $item['brand'] ?: null, $item['color'] ?: null,
-                $item['color_accent'] ?: null, $item['season'],
-                $item['category_id'], $image, $id, $userId,
-            ]);
+            $data['image'] = $newImage ?? $item['image'];
+            wardrobe_update($pdo, $userId, $id, $data);
             if ($newImage !== null && $item['image'] !== null) {
                 delete_image($item['image']);
             }
             flash_set('Pakaian diperbarui.');
         } else {
-            $pdo->prepare(
-                'INSERT INTO items (user_id, name, brand, color, color_accent, season, category_id, image)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
-            )->execute([
-                $userId, $name, $item['brand'] ?: null, $item['color'] ?: null,
-                $item['color_accent'] ?: null, $item['season'], $item['category_id'], $newImage,
-            ]);
+            $data['image'] = $newImage;
+            wardrobe_create($pdo, $userId, $data);
             flash_set('Pakaian ditambahkan.');
         }
         redirect('index.php');
@@ -178,6 +195,64 @@ render_header($id > 0 ? 'Edit pakaian' : 'Tambah pakaian');
     </p>
     <?php render_color_palette('color_accent', color_canonical($item['color_accent'] ?? ''), null, 'Tidak ada'); ?>
   </fieldset>
+
+  <?php
+  // Atribut karakteristik ditaruh dalam <details> yang tertutup secara bawaan,
+  // supaya form utama tetap pendek. Dibuka otomatis bila salah satunya sudah
+  // terisi, atau bila ada isian yang perlu dibetulkan.
+  $adaAtribut = attr_is_set($item['formality'] ?? null) || attr_is_set($item['style'] ?? null)
+      || attr_is_set($item['fit'] ?? null) || attr_is_set($item['pattern'] ?? null);
+  ?>
+  <details class="advanced" <?= $adaAtribut || $errors ? 'open' : '' ?>>
+    <summary>Karakteristik pakaian <span>opsional</span></summary>
+    <p class="muted">
+      Boleh dikosongkan. Yang belum diisi dicatat sebagai belum ditentukan,
+      bukan dianggap biasa saja. Mulai fase berikutnya, data ini dipakai mesin
+      rekomendasi untuk menilai kecocokan gaya dan kerapian.
+    </p>
+
+    <div class="row">
+      <label for="formality">Tingkat kerapian
+        <select id="formality" name="formality">
+          <option value=""><?= e(ATTR_UNSET_LABEL) ?></option>
+          <?php foreach (ITEM_FORMALITY as $level => $labelKerapian): ?>
+            <option value="<?= $level ?>" <?= (int) ($item['formality'] ?? 0) === $level ? 'selected' : '' ?>>
+              <?= $level ?> &middot; <?= e($labelKerapian) ?>
+            </option>
+          <?php endforeach; ?>
+        </select>
+      </label>
+
+      <label for="style">Gaya
+        <select id="style" name="style">
+          <option value=""><?= e(ATTR_UNSET_LABEL) ?></option>
+          <?php foreach (ITEM_STYLES as $option): ?>
+            <option <?= ($item['style'] ?? null) === $option ? 'selected' : '' ?>><?= e($option) ?></option>
+          <?php endforeach; ?>
+        </select>
+      </label>
+    </div>
+
+    <div class="row">
+      <label for="fit">Potongan
+        <select id="fit" name="fit">
+          <option value=""><?= e(ATTR_UNSET_LABEL) ?></option>
+          <?php foreach (ITEM_FITS as $option): ?>
+            <option <?= ($item['fit'] ?? null) === $option ? 'selected' : '' ?>><?= e($option) ?></option>
+          <?php endforeach; ?>
+        </select>
+      </label>
+
+      <label for="pattern">Motif kain
+        <select id="pattern" name="pattern">
+          <option value=""><?= e(ATTR_UNSET_LABEL) ?></option>
+          <?php foreach (ITEM_PATTERNS as $option): ?>
+            <option <?= ($item['pattern'] ?? null) === $option ? 'selected' : '' ?>><?= e($option) ?></option>
+          <?php endforeach; ?>
+        </select>
+      </label>
+    </div>
+  </details>
 
   <label>Foto (JPG, PNG, atau WEBP)
     <input type="file" name="image" accept="image/jpeg,image/png,image/webp">

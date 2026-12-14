@@ -1,5 +1,6 @@
 <?php
 require __DIR__ . '/../src/bootstrap.php';
+require __DIR__ . '/../src/wardrobe_repository.php';
 require __DIR__ . '/../src/outfit_engine.php';
 require __DIR__ . '/../src/layout.php';
 
@@ -9,35 +10,12 @@ $pdo = db();
 // Tombol "Acak ulang" cuma menggeser pemecah seri, tidak mengubah skor.
 $seed = max(0, min(999, (int) ($_GET['v'] ?? 0)));
 
-$stmt = $pdo->prepare(
-    'SELECT i.id, i.name, i.brand, i.color, i.color_accent, i.season, i.image, i.is_laundry,
-            c.name AS category_name,
-            MAX(w.worn_on) AS last_worn, COUNT(w.id) AS wear_count
-     FROM items i
-     JOIN categories c ON c.id = i.category_id
-     LEFT JOIN wear_logs w ON w.item_id = i.id
-     WHERE i.user_id = ?
-     GROUP BY i.id'
-);
-$stmt->execute([$userId]);
-$items = $stmt->fetchAll();
+$items = wardrobe_list($pdo, $userId);
 
 // Kombinasi yang dipakai bersamaan belakangan, dipakai untuk menghindari
 // menyarankan padanan yang itu-itu saja.
 $since = date('Y-m-d', strtotime('-' . OUTFIT_RECENT_DAYS . ' days'));
-$stmt = $pdo->prepare(
-    'SELECT w.worn_on, w.item_id
-     FROM wear_logs w
-     JOIN items i ON i.id = w.item_id
-     WHERE i.user_id = ? AND w.worn_on >= ?'
-);
-$stmt->execute([$userId, $since]);
-
-$recentCombos = [];
-foreach ($stmt->fetchAll() as $row) {
-    $recentCombos[$row['worn_on']][] = (int) $row['item_id'];
-}
-$recentCombos = array_values($recentCombos);
+$recentCombos = wardrobe_recent_combos($pdo, $userId, $since);
 
 $season = outfit_current_season();
 $outfits = suggest_outfits($items, [
@@ -105,6 +83,24 @@ render_header('Outfit');
                 <div>
                   <dt>Musim</dt>
                   <dd><?= e($item['season'] ?? 'Semua musim') ?></dd>
+                </div>
+                <div>
+                  <dt>Kerapian</dt>
+                  <dd><?= e(attr_formality_label(
+                      isset($item['formality']) ? (int) $item['formality'] : null
+                  )) ?></dd>
+                </div>
+                <div>
+                  <dt>Gaya</dt>
+                  <dd><?= e(attr_label($item['style'] ?? null)) ?></dd>
+                </div>
+                <div>
+                  <dt>Potongan</dt>
+                  <dd><?= e(attr_label($item['fit'] ?? null)) ?></dd>
+                </div>
+                <div>
+                  <dt>Motif</dt>
+                  <dd><?= e(attr_label($item['pattern'] ?? null)) ?></dd>
                 </div>
                 <div>
                   <dt>Dipakai</dt>
