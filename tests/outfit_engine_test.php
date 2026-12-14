@@ -38,7 +38,21 @@ function item(int $id, string $name, string $category, ?string $color = null,
 
 $today = '2026-11-29';
 
-echo "\n== Tebak keluarga warna ==\n";
+echo "\n== Warna dari palet terbaca pasti ==\n";
+check('Hitam netral', outfit_color_family('Hitam') === 'netral');
+check('Navy netral', outfit_color_family('Navy') === 'netral');
+check('Merah hangat', outfit_color_family('Merah') === 'hangat');
+check('Biru dingin', outfit_color_family('Biru') === 'dingin');
+check('Motif diperlakukan sebagai warna mencolok', outfit_color_family('Motif') === 'motif');
+check('huruf kecil tetap cocok', outfit_color_family('hitam') === 'netral');
+check('color_canonical merapikan huruf', color_canonical('bIrU') === 'Biru');
+check('color_canonical menolak yang di luar palet', color_canonical('warna karangan') === null);
+check('color_canonical menolak kosong', color_canonical('') === null);
+check('tiap warna palet punya keluarga yang sah',
+      array_reduce(COLOR_PALETTE, fn($c, $d) =>
+          $c && in_array($d['family'], ['netral', 'hangat', 'dingin', 'motif'], true), true));
+
+echo "\n== Tebak keluarga warna (data lama, teks bebas) ==\n";
 check('"begie" (salah ketik) terbaca netral', outfit_color_family('begie') === 'netral');
 check('"coklat dan krem" netral', outfit_color_family('coklat dan krem') === 'netral');
 check('"navy" netral, bukan dingin', outfit_color_family('navy') === 'netral');
@@ -153,9 +167,13 @@ echo "\n== Keserasian warna ==\n";
 $netral = [item(1, 'a', 'Atasan', 'putih'), item(2, 'b', 'Bawahan', 'hitam')];
 $satuBerani = [item(1, 'a', 'Atasan', 'merah'), item(2, 'b', 'Bawahan', 'hitam')];
 $duaBerani = [item(1, 'a', 'Atasan', 'merah'), item(2, 'b', 'Bawahan', 'hijau')];
+$motifPlusBerani = [item(1, 'a', 'Atasan', 'Motif'), item(2, 'b', 'Bawahan', 'Merah')];
+$motifPlusNetral = [item(1, 'a', 'Atasan', 'Motif'), item(2, 'b', 'Bawahan', 'Hitam')];
 check('serba netral bernilai tertinggi', outfit_color_score($netral) === 1.0);
 check('satu warna berani masih bagus', outfit_color_score($satuBerani) === 0.85);
 check('dua keluarga warna berani diturunkan', outfit_color_score($duaBerani) === 0.4);
+check('motif dengan netral masih bagus', outfit_color_score($motifPlusNetral) === 0.85);
+check('motif bertabrakan dengan warna berani lain', outfit_color_score($motifPlusBerani) === 0.4);
 
 echo "\n== Seed menghasilkan variasi ==\n";
 

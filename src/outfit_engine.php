@@ -10,6 +10,8 @@ declare(strict_types=1);
  * dan nanti penilainya bisa ditukar dengan AI tanpa mengubah halaman.
  */
 
+require_once __DIR__ . '/colors.php';
+
 /** Berapa hari ke belakang dihitung sebagai "baru saja dipakai". */
 const OUTFIT_RECENT_DAYS = 14;
 
@@ -37,14 +39,21 @@ function outfit_slot_of(string $categoryName): ?string
 }
 
 /**
- * Tebak keluarga warna dari teks bebas, misalnya "coklat dan krem"
- * atau "begie". Warna yang tidak dikenali dianggap netral, supaya
- * mesin tidak menolak pakaian hanya karena ejaannya tidak biasa.
+ * Keluarga warna sebuah pakaian.
  *
- * @return string 'netral' | 'hangat' | 'dingin'
+ * Warna yang dipilih dari palet langsung dibaca dari sana, jadi tidak ada
+ * tebak-tebakan. Penebakan dari teks bebas tetap dipertahankan sebagai
+ * cadangan untuk data lama yang warnanya masih diketik manual.
+ *
+ * @return string 'netral' | 'hangat' | 'dingin' | 'motif'
  */
 function outfit_color_family(?string $raw): string
 {
+    $canonical = color_canonical($raw);
+    if ($canonical !== null) {
+        return COLOR_PALETTE[$canonical]['family'];
+    }
+
     $text = strtolower(trim((string) $raw));
     if ($text === '') {
         return 'netral';

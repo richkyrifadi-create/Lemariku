@@ -25,6 +25,10 @@ if ($id > 0) {
     $item = $found;
 }
 
+// Warna yang tersimpan sebelum form diproses. Dipakai agar pakaian lama
+// yang warnanya belum ada di palet tidak terhapus diam-diam saat disimpan.
+$originalColor = trim((string) ($item['color'] ?? ''));
+
 $errors = [];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -42,6 +46,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     if (!in_array($item['category_id'], $categoryIds, true)) {
         $errors[] = 'Pilih kategori yang valid.';
+    }
+    // Warna hanya boleh kosong atau salah satu nama di palet. Nilai kiriman
+    // dicocokkan ulang di sini, jadi tidak percaya begitu saja pada form.
+    if ($item['color'] !== '') {
+        $canonical = color_canonical($item['color']);
+        if ($canonical !== null) {
+            $item['color'] = $canonical;
+        } elseif ($item['color'] !== $originalColor) {
+            // Hanya nilai lama milik pakaian ini sendiri yang boleh lolos
+            // di luar palet; kiriman lain ditolak.
+            $errors[] = 'Pilih warna dari daftar yang tersedia.';
+        }
     }
     if (!in_array($item['season'], SEASONS, true)) {
         $errors[] = 'Pilih musim yang valid.';
@@ -115,10 +131,51 @@ render_header($id > 0 ? 'Edit pakaian' : 'Tambah pakaian');
     </label>
   </div>
 
-  <div class="row">
-    <label>Merek <input type="text" name="brand" value="<?= e($item['brand']) ?>" maxlength="80"></label>
-    <label>Warna <input type="text" name="color" value="<?= e($item['color']) ?>" maxlength="40"></label>
-  </div>
+  <label>Merek <input type="text" name="brand" value="<?= e($item['brand']) ?>" maxlength="80"></label>
+
+  <?php
+  // Warna lama yang diketik bebas tidak ada di palet; tawarkan penggantinya,
+  // tapi tetap sediakan pilihan untuk membiarkannya supaya tidak hilang
+  // hanya karena pakaian ini diubah bagian lain.
+  $picked = color_canonical($item['color']);
+  $legacy = ($item['color'] !== '' && $picked === null) ? $item['color'] : null;
+  ?>
+  <fieldset class="palette">
+    <legend>Warna</legend>
+
+    <?php if ($legacy !== null): ?>
+      <p class="palette-note">
+        Warna lama <strong><?= e($legacy) ?></strong> belum ada di daftar.
+        Pilih penggantinya agar terbaca mesin rekomendasi.
+      </p>
+    <?php endif; ?>
+
+    <div class="palette-grid">
+      <?php if ($legacy !== null): ?>
+        <label class="swatch">
+          <input type="radio" name="color" value="<?= e($legacy) ?>" checked>
+          <span class="chip chip-none" aria-hidden="true"></span>
+          <span class="chip-name">Biarkan: <?= e($legacy) ?></span>
+        </label>
+      <?php endif; ?>
+
+      <label class="swatch">
+        <input type="radio" name="color" value="" <?= $picked === null && $legacy === null ? 'checked' : '' ?>>
+        <span class="chip chip-none" aria-hidden="true"></span>
+        <span class="chip-name">Tidak diisi</span>
+      </label>
+
+      <?php foreach (COLOR_PALETTE as $colorName => $def): ?>
+        <label class="swatch">
+          <input type="radio" name="color" value="<?= e($colorName) ?>" <?= $picked === $colorName ? 'checked' : '' ?>>
+          <span class="chip<?= $def['hex'] === null ? ' chip-motif' : '' ?>"
+                <?= $def['hex'] !== null ? 'style="background:' . e($def['hex']) . '"' : '' ?>
+                aria-hidden="true"></span>
+          <span class="chip-name"><?= e($colorName) ?></span>
+        </label>
+      <?php endforeach; ?>
+    </div>
+  </fieldset>
 
   <label>Foto (JPG, PNG, atau WEBP)
     <input type="file" name="image" accept="image/jpeg,image/png,image/webp">

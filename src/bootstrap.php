@@ -27,6 +27,8 @@ define('FEEDBACK_IMAGE_MAX_BYTES', 2 * 1024 * 1024);
 define('FEEDBACK_RATE_LIMIT', 3);
 define('FEEDBACK_RATE_WINDOW_MINUTES', 10);
 
+require_once __DIR__ . '/colors.php';
+
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }

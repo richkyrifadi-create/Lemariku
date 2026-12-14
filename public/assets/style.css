@@ -444,6 +444,82 @@ label input, label select, label textarea {
 }
 .check input { width: auto; margin: 0; }
 
+/* ---------- pemilih warna ---------- */
+.palette { border: 1px solid var(--line); padding: 14px 16px 16px; margin: 0 0 16px; }
+.palette legend {
+  padding: 0 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--mid);
+}
+.palette-note {
+  margin: 0 0 12px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--mid);
+  line-height: 1.5;
+}
+.palette-note strong { color: var(--ink); }
+.palette-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 6px;
+}
+.swatch {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  padding: 7px 9px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink);
+}
+/* Radio disembunyikan dari mata tapi tetap ada untuk keyboard dan
+   pembaca layar, jadi Tab dan panah tetap berfungsi seperti biasa. */
+.swatch input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  margin: 0;
+}
+.chip {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+}
+.chip-none {
+  background:
+    linear-gradient(to top right, transparent 46%, var(--line) 46%, var(--line) 54%, transparent 54%),
+    var(--card);
+}
+.chip-motif {
+  background: repeating-linear-gradient(45deg, #6B4A2F 0 5px, #E6DCC6 5px 10px);
+}
+.chip-name { line-height: 1.3; }
+
+/* Penanda terpilih yang tidak bergantung pada :has(), supaya di browser
+   lama pun warna yang dipilih tetap terlihat jelas. */
+.swatch input:checked + .chip { box-shadow: 0 0 0 2px var(--bone), 0 0 0 4px var(--ink); }
+.swatch input:focus-visible + .chip { box-shadow: 0 0 0 2px var(--bone), 0 0 0 4px var(--mid); }
+
+.swatch:has(input:checked) { border-color: var(--ink); background: var(--card); }
+.swatch:has(input:checked) .chip-name { font-weight: 700; }
+.swatch:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 1px; }
+@media (hover: hover) {
+  .swatch:hover { border-color: var(--line); }
+}
+
 /* ---------- form masukan ---------- */
 .feedback label { margin-bottom: 6px; }
 .feedback input, .feedback select, .feedback textarea { margin-bottom: 18px; }
