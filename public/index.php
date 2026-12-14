@@ -10,7 +10,7 @@ $catId = (int) ($_GET['category'] ?? 0);
 
 $categories = $pdo->query('SELECT id, name FROM categories ORDER BY name')->fetchAll();
 
-$sql = 'SELECT i.id, i.name, i.brand, i.color, i.price, i.image, i.is_laundry,
+$sql = 'SELECT i.id, i.name, i.brand, i.color, i.color_accent, i.price, i.image, i.is_laundry,
                DATE(i.created_at) AS created_on, c.name AS category_name,
                COUNT(w.id) AS wear_count, MAX(w.worn_on) AS last_worn
         FROM items i

@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS items (
   name         VARCHAR(120) NOT NULL,
   brand        VARCHAR(80) NULL,
   color        VARCHAR(40) NULL,
+  color_accent VARCHAR(40) NULL,
   season       VARCHAR(20) NOT NULL DEFAULT 'Semua musim',
   price        DECIMAL(12,2) NULL,
   purchased_at DATE NULL,

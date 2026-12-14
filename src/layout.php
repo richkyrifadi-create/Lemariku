@@ -75,13 +75,55 @@ function render_footer(): void
 }
 
 /**
+ * Tampilkan satu kelompok pilihan warna.
+ *
+ * @param string      $field     nama input, color atau color_accent
+ * @param string|null $selected  warna palet yang sedang terpilih
+ * @param string|null $legacy    warna lama di luar palet, kalau ada
+ * @param string      $noneLabel teks untuk pilihan kosong
+ */
+function render_color_palette(string $field, ?string $selected, ?string $legacy, string $noneLabel): void
+{
+    ?>
+    <div class="palette-grid">
+      <?php if ($legacy !== null): ?>
+        <label class="swatch">
+          <input type="radio" name="<?= e($field) ?>" value="<?= e($legacy) ?>" checked>
+          <span class="chip chip-none" aria-hidden="true"></span>
+          <span class="chip-name">Biarkan: <?= e($legacy) ?></span>
+        </label>
+      <?php endif; ?>
+
+      <label class="swatch">
+        <input type="radio" name="<?= e($field) ?>" value=""
+               <?= $selected === null && $legacy === null ? 'checked' : '' ?>>
+        <span class="chip chip-none" aria-hidden="true"></span>
+        <span class="chip-name"><?= e($noneLabel) ?></span>
+      </label>
+
+      <?php foreach (COLOR_PALETTE as $colorName => $def): ?>
+        <label class="swatch">
+          <input type="radio" name="<?= e($field) ?>" value="<?= e($colorName) ?>"
+                 <?= $selected === $colorName ? 'checked' : '' ?>>
+          <span class="chip<?= $def['hex'] === null ? ' chip-motif' : '' ?>"
+                <?= $def['hex'] !== null ? 'style="background:' . e($def['hex']) . '"' : '' ?>
+                aria-hidden="true"></span>
+          <span class="chip-name"><?= e($colorName) ?></span>
+        </label>
+      <?php endforeach; ?>
+    </div>
+    <?php
+}
+
+/**
  * Tampilkan satu kartu pakaian.
  *
  * @param array<string, mixed> $it
  */
 function render_item_card(array $it): void
 {
-    $detail = array_filter([$it['brand'] ?? null, $it['color'] ?? null]);
+    $warna = array_filter([$it['color'] ?? null, $it['color_accent'] ?? null]);
+    $detail = array_filter([$it['brand'] ?? null, $warna ? implode(' + ', $warna) : null]);
     ?>
     <article class="card rv">
       <div class="card-media">

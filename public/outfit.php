@@ -10,7 +10,7 @@ $pdo = db();
 $seed = max(0, min(999, (int) ($_GET['v'] ?? 0)));
 
 $stmt = $pdo->prepare(
-    'SELECT i.id, i.name, i.brand, i.color, i.season, i.image, i.is_laundry,
+    'SELECT i.id, i.name, i.brand, i.color, i.color_accent, i.season, i.image, i.is_laundry,
             c.name AS category_name,
             MAX(w.worn_on) AS last_worn, COUNT(w.id) AS wear_count
      FROM items i
@@ -97,7 +97,10 @@ render_header('Outfit');
                 </div>
                 <div>
                   <dt>Warna</dt>
-                  <dd><?= $item['color'] ? e($item['color']) : '—' ?></dd>
+                  <dd><?php
+                    $warna = array_filter([$item['color'] ?? null, $item['color_accent'] ?? null]);
+                    echo $warna ? e(implode(' + ', $warna)) : '—';
+                  ?></dd>
                 </div>
                 <div>
                   <dt>Musim</dt>

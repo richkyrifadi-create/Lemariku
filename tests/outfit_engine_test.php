@@ -27,12 +27,13 @@ function check(string $label, bool $condition, string $detail = ''): void
 
 /** Pembantu untuk menyusun data pakaian tiruan. */
 function item(int $id, string $name, string $category, ?string $color = null,
-              ?string $lastWorn = null, int $laundry = 0, string $season = 'Semua musim'): array
+              ?string $lastWorn = null, int $laundry = 0, string $season = 'Semua musim',
+              ?string $accent = null): array
 {
     return [
         'id' => $id, 'name' => $name, 'category_name' => $category,
-        'color' => $color, 'season' => $season, 'is_laundry' => $laundry,
-        'last_worn' => $lastWorn, 'image' => null,
+        'color' => $color, 'color_accent' => $accent, 'season' => $season,
+        'is_laundry' => $laundry, 'last_worn' => $lastWorn, 'image' => null,
     ];
 }
 
@@ -174,6 +175,51 @@ check('satu warna berani masih bagus', outfit_color_score($satuBerani) === 0.85)
 check('dua keluarga warna berani diturunkan', outfit_color_score($duaBerani) === 0.4);
 check('motif dengan netral masih bagus', outfit_color_score($motifPlusNetral) === 0.85);
 check('motif bertabrakan dengan warna berani lain', outfit_color_score($motifPlusBerani) === 0.4);
+
+echo "\n== Warna pendukung ==\n";
+
+// Celana coklat beraksen krem + atasan krem: warna krem mengikat keduanya.
+$terikat = [
+    item(1, 'Atasan krem', 'Atasan', 'Krem'),
+    item(2, 'Celana coklat', 'Bawahan', 'Coklat', null, 0, 'Semua musim', 'Krem'),
+];
+$takTerikat = [
+    item(1, 'Atasan hitam', 'Atasan', 'Hitam'),
+    item(2, 'Celana coklat', 'Bawahan', 'Coklat', null, 0, 'Semua musim', 'Krem'),
+];
+check('warna pendukung yang senada terdeteksi', outfit_harmony_match($terikat) === 'Krem');
+check('tanpa yang senada mengembalikan null', outfit_harmony_match($takTerikat) === null);
+check('tanpa warna pendukung sama sekali juga null',
+      outfit_harmony_match([item(1, 'a', 'Atasan', 'Hitam'), item(2, 'b', 'Bawahan', 'Krem')]) === null);
+
+// Warna pendukung ikut dihitung saat menilai tabrakan.
+$aksenBerani = [
+    item(1, 'Atasan krem', 'Atasan', 'Krem', null, 0, 'Semua musim', 'Merah'),
+    item(2, 'Celana hitam', 'Bawahan', 'Hitam'),
+];
+$aksenBeraniTabrakan = [
+    item(1, 'Atasan krem', 'Atasan', 'Krem', null, 0, 'Semua musim', 'Merah'),
+    item(2, 'Celana biru', 'Bawahan', 'Biru'),
+];
+check('satu warna pendukung mencolok di antara netral masih bagus',
+      outfit_color_score($aksenBerani) === 0.85);
+check('warna pendukung mencolok tetap bisa bertabrakan',
+      outfit_color_score($aksenBeraniTabrakan) === 0.4);
+
+// Outfit yang terikat warna harus mengalahkan yang tidak, bila sisanya setara.
+$lemariAksen = [
+    item(1, 'Atasan krem', 'Atasan', 'Krem'),
+    item(2, 'Atasan hitam', 'Atasan', 'Hitam'),
+    item(3, 'Celana coklat', 'Bawahan', 'Coklat', null, 0, 'Semua musim', 'Krem'),
+];
+$hasilAksen = suggest_outfits($lemariAksen, ['today' => $today], 1);
+$idTeratas = array_map(fn($i) => (int) $i['id'], $hasilAksen[0]['items']);
+sort($idTeratas);
+check('outfit yang warnanya saling terikat jadi pilihan pertama',
+      $idTeratas === [1, 3], 'teratas: ' . implode(',', $idTeratas));
+check('alasannya menyebut warna yang mengikat',
+      (bool) array_filter($hasilAksen[0]['reasons'], fn($r) => str_contains($r, 'krem')),
+      implode(' | ', $hasilAksen[0]['reasons']));
 
 echo "\n== Seed menghasilkan variasi ==\n";
 

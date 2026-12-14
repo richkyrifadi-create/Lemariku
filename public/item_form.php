@@ -10,8 +10,8 @@ $categoryIds = array_map(fn($c) => (int) $c['id'], $categories);
 
 $id = (int) ($_GET['id'] ?? $_POST['id'] ?? 0);
 $item = [
-    'id' => 0, 'name' => '', 'brand' => '', 'color' => '', 'season' => SEASONS[0],
-    'category_id' => 0, 'image' => null,
+    'id' => 0, 'name' => '', 'brand' => '', 'color' => '', 'color_accent' => '',
+    'season' => SEASONS[0], 'category_id' => 0, 'image' => null,
 ];
 
 if ($id > 0) {
@@ -37,6 +37,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $item['name'] = trim((string) ($_POST['name'] ?? ''));
     $item['brand'] = trim((string) ($_POST['brand'] ?? ''));
     $item['color'] = trim((string) ($_POST['color'] ?? ''));
+    $item['color_accent'] = trim((string) ($_POST['color_accent'] ?? ''));
     $item['season'] = (string) ($_POST['season'] ?? '');
     $item['category_id'] = (int) ($_POST['category_id'] ?? 0);
 
@@ -59,6 +60,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $errors[] = 'Pilih warna dari daftar yang tersedia.';
         }
     }
+
+    // Warna pendukung wajib dari palet. Kalau sama dengan warna utama,
+    // dikosongkan saja karena tidak menambah informasi apa pun.
+    if ($item['color_accent'] !== '') {
+        $accent = color_canonical($item['color_accent']);
+        if ($accent === null) {
+            $errors[] = 'Pilih warna pendukung dari daftar yang tersedia.';
+        } elseif ($accent === color_canonical($item['color'])) {
+            $item['color_accent'] = '';
+        } else {
+            $item['color_accent'] = $accent;
+        }
+    }
     if (!in_array($item['season'], SEASONS, true)) {
         $errors[] = 'Pilih musim yang valid.';
     }
@@ -76,10 +90,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $image = $newImage ?? $item['image'];
             // price dan purchased_at sengaja tidak disentuh, supaya data lama tetap utuh.
             $pdo->prepare(
-                'UPDATE items SET name = ?, brand = ?, color = ?, season = ?, category_id = ?, image = ?
+                'UPDATE items SET name = ?, brand = ?, color = ?, color_accent = ?,
+                                  season = ?, category_id = ?, image = ?
                  WHERE id = ? AND user_id = ?'
             )->execute([
-                $name, $item['brand'] ?: null, $item['color'] ?: null, $item['season'],
+                $name, $item['brand'] ?: null, $item['color'] ?: null,
+                $item['color_accent'] ?: null, $item['season'],
                 $item['category_id'], $image, $id, $userId,
             ]);
             if ($newImage !== null && $item['image'] !== null) {
@@ -88,11 +104,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             flash_set('Pakaian diperbarui.');
         } else {
             $pdo->prepare(
-                'INSERT INTO items (user_id, name, brand, color, season, category_id, image)
-                 VALUES (?, ?, ?, ?, ?, ?, ?)'
+                'INSERT INTO items (user_id, name, brand, color, color_accent, season, category_id, image)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
             )->execute([
                 $userId, $name, $item['brand'] ?: null, $item['color'] ?: null,
-                $item['season'], $item['category_id'], $newImage,
+                $item['color_accent'] ?: null, $item['season'], $item['category_id'], $newImage,
             ]);
             flash_set('Pakaian ditambahkan.');
         }
@@ -141,7 +157,7 @@ render_header($id > 0 ? 'Edit pakaian' : 'Tambah pakaian');
   $legacy = ($item['color'] !== '' && $picked === null) ? $item['color'] : null;
   ?>
   <fieldset class="palette">
-    <legend>Warna</legend>
+    <legend>Warna utama</legend>
 
     <?php if ($legacy !== null): ?>
       <p class="palette-note">
@@ -150,31 +166,17 @@ render_header($id > 0 ? 'Edit pakaian' : 'Tambah pakaian');
       </p>
     <?php endif; ?>
 
-    <div class="palette-grid">
-      <?php if ($legacy !== null): ?>
-        <label class="swatch">
-          <input type="radio" name="color" value="<?= e($legacy) ?>" checked>
-          <span class="chip chip-none" aria-hidden="true"></span>
-          <span class="chip-name">Biarkan: <?= e($legacy) ?></span>
-        </label>
-      <?php endif; ?>
+    <?php render_color_palette('color', $picked, $legacy, 'Tidak diisi'); ?>
+  </fieldset>
 
-      <label class="swatch">
-        <input type="radio" name="color" value="" <?= $picked === null && $legacy === null ? 'checked' : '' ?>>
-        <span class="chip chip-none" aria-hidden="true"></span>
-        <span class="chip-name">Tidak diisi</span>
-      </label>
-
-      <?php foreach (COLOR_PALETTE as $colorName => $def): ?>
-        <label class="swatch">
-          <input type="radio" name="color" value="<?= e($colorName) ?>" <?= $picked === $colorName ? 'checked' : '' ?>>
-          <span class="chip<?= $def['hex'] === null ? ' chip-motif' : '' ?>"
-                <?= $def['hex'] !== null ? 'style="background:' . e($def['hex']) . '"' : '' ?>
-                aria-hidden="true"></span>
-          <span class="chip-name"><?= e($colorName) ?></span>
-        </label>
-      <?php endforeach; ?>
-    </div>
+  <fieldset class="palette">
+    <legend>Warna pendukung</legend>
+    <p class="palette-note">
+      Isi hanya kalau pakaiannya punya warna kedua yang jelas, misalnya celana
+      coklat beraksen krem. Pakaian yang warnanya benar-benar ramai seperti
+      batik atau floral cukup pilih <strong>Motif</strong> sebagai warna utama.
+    </p>
+    <?php render_color_palette('color_accent', color_canonical($item['color_accent'] ?? ''), null, 'Tidak ada'); ?>
   </fieldset>
 
   <label>Foto (JPG, PNG, atau WEBP)

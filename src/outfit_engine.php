@@ -117,14 +117,22 @@ function outfit_freshness(?string $lastWorn, string $today): float
  * Skor 0..1 untuk keserasian warna satu set pakaian.
  * Serba netral paling aman; satu warna mencolok di antara netral masih
  * bagus; dua keluarga mencolok sekaligus diturunkan.
+ *
+ * Warna pendukung ikut dihitung, karena warna kedua pada sebuah pakaian
+ * tetap terlihat mata dan tetap bisa bertabrakan dengan pakaian lain.
  */
 function outfit_color_score(array $items): float
 {
     $bold = [];
     foreach ($items as $item) {
-        $family = outfit_color_family($item['color'] ?? null);
-        if ($family !== 'netral') {
-            $bold[$family] = true;
+        foreach ([$item['color'] ?? null, $item['color_accent'] ?? null] as $raw) {
+            if ($raw === null || $raw === '') {
+                continue;
+            }
+            $family = outfit_color_family($raw);
+            if ($family !== 'netral') {
+                $bold[$family] = true;
+            }
         }
     }
 
@@ -133,6 +141,32 @@ function outfit_color_score(array $items): float
         1 => 0.85,
         default => 0.4,
     };
+}
+
+/**
+ * Cari warna yang mengikat outfit: warna pendukung sebuah pakaian yang
+ * sama dengan warna utama pakaian lain di set yang sama. Celana coklat
+ * beraksen krem jadi lebih cocok dipasangkan dengan atasan krem.
+ *
+ * @return string|null nama warna yang senada, null kalau tidak ada
+ */
+function outfit_harmony_match(array $items): ?string
+{
+    foreach ($items as $a) {
+        $accent = color_canonical($a['color_accent'] ?? null);
+        if ($accent === null) {
+            continue;
+        }
+        foreach ($items as $b) {
+            if ((int) ($a['id'] ?? 0) === (int) ($b['id'] ?? 0)) {
+                continue;
+            }
+            if (color_canonical($b['color'] ?? null) === $accent) {
+                return $accent;
+            }
+        }
+    }
+    return null;
 }
 
 /**
@@ -256,8 +290,11 @@ function suggest_outfits(array $items, array $context = [], int $limit = 3): arr
                 $color = outfit_color_score($variant);
                 $seasonFit = outfit_season_score($variant, $season);
                 $penalty = outfit_repeat_penalty($ids, $recentCombos);
+                $harmonyColor = outfit_harmony_match($variant);
+                $harmony = $harmonyColor === null ? 0.0 : 1.0;
 
-                $score = $fresh * 3.0 + $color * 2.0 + $seasonFit * 1.5 - $penalty * 2.0;
+                $score = $fresh * 3.0 + $color * 2.0 + $seasonFit * 1.5
+                       + $harmony * 0.8 - $penalty * 2.0;
 
                 // Goyangan kecil yang ditentukan seed, supaya tombol "Acak ulang"
                 // benar-benar menukar urutan kandidat yang skornya berdekatan.
@@ -270,7 +307,7 @@ function suggest_outfits(array $items, array $context = [], int $limit = 3): arr
                     'items' => $variant,
                     'ids' => $ids,
                     'score' => $score,
-                    'parts' => compact('fresh', 'color', 'seasonFit', 'penalty'),
+                    'parts' => compact('fresh', 'color', 'seasonFit', 'penalty', 'harmonyColor'),
                 ];
             }
         }
@@ -343,6 +380,11 @@ function outfit_reasons(array $items, array $parts, string $today, string $seaso
         $reasons[] = $oldestDays === PHP_INT_MAX
             ? $oldest['name'] . ' belum pernah dipakai'
             : $oldest['name'] . ' sudah ' . $oldestDays . ' hari tidak dipakai';
+    }
+
+    if (!empty($parts['harmonyColor'])) {
+        $reasons[] = 'Warna ' . strtolower((string) $parts['harmonyColor'])
+            . ' muncul di dua pakaian, jadi tampilannya terikat';
     }
 
     if ($parts['color'] >= 1.0) {
