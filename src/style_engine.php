@@ -48,6 +48,24 @@ const STYLE_WEIGHTS = [
  */
 const STYLE_MIN_SATURATION = 0.10;
 
+/**
+ * Bobot warna pendukung terhadap warna utama di dalam aspek warna.
+ *
+ * Di bawah 0,5 karena warna utama memang yang paling terlihat: aksen pada
+ * kerah, saku, atau garis tepi memengaruhi kesan, tetapi tidak sebesar warna
+ * badan pakaian. Pasangan aksen dengan aksen otomatis jadi 0,45 x 0,45 =
+ * 0,2025, yaitu pengaruh paling kecil, yang memang sesuai: dua detail kecil
+ * yang bertabrakan jarang merusak keseluruhan.
+ */
+const STYLE_ACCENT_WEIGHT = 0.45;
+
+/**
+ * Tambahan nilai saat aksen sebuah pakaian sama persis dengan warna utama
+ * pakaian lain. Kecil, dan hanya sekali, karena pasangan itu sudah bernilai
+ * penuh di rata-rata berbobot.
+ */
+const STYLE_ACCENT_TIE_BONUS = 0.06;
+
 /** Batas selisih sudut warna (derajat) yang masih dianggap analog. */
 const STYLE_HUE_ANALOGOUS = 40.0;
 
@@ -264,33 +282,74 @@ function style_color_pair(?string $a, ?string $b): array
 }
 
 /**
+ * Warna yang dibawa satu pakaian, beserta bobot perannya.
+ *
+ * Warna utama berbobot penuh, warna pendukung lebih kecil. Aksen yang sama
+ * dengan warna utama pakaian itu sendiri dibuang, supaya satu warna pada
+ * satu potong tidak terhitung dua kali.
+ *
+ * "Motif" tidak pernah ikut: itu penanda kain bermotif dari palet lama,
+ * bukan warna. Pengaruhnya dihitung di aspek motif.
+ *
+ * @return array<int, array{color: string, weight: float, role: string}>
+ */
+function style_item_colors(array $item): array
+{
+    $slots = [];
+
+    $primary = color_canonical($item['color'] ?? null);
+    if ($primary !== null && $primary !== 'Motif') {
+        $slots[] = ['color' => $primary, 'weight' => 1.0, 'role' => 'utama'];
+    }
+
+    $accent = color_canonical($item['color_accent'] ?? null);
+    if ($accent !== null && $accent !== 'Motif' && $accent !== $primary) {
+        $slots[] = ['color' => $accent, 'weight' => STYLE_ACCENT_WEIGHT, 'role' => 'pendukung'];
+    }
+
+    return $slots;
+}
+
+/**
  * Aspek warna untuk satu set pakaian.
  *
- * Warna utama dinilai berpasangan. Warna pendukung ikut diperiksa: kalau
- * warna pendukung sebuah pakaian sama dengan warna utama pakaian lain,
- * outfitnya terasa terikat dan mendapat tambahan nilai.
+ * Setiap pakaian menyumbang warna utamanya dengan bobot penuh dan warna
+ * pendukungnya dengan bobot STYLE_ACCENT_WEIGHT. Semua warna dari pakaian
+ * yang berbeda dinilai berpasangan, dan bobot tiap pasangan adalah
+ * perkalian bobot kedua warnanya:
+ *
+ *     utama  x utama      = 1,00
+ *     utama  x pendukung  = 0,45
+ *     pendukung x pendukung = 0,2025
+ *
+ * Nilainya rata-rata berbobot dari seluruh pasangan itu. Jadi warna utama
+ * tetap paling menentukan, tetapi aksen yang bertabrakan ikut menurunkan
+ * nilai — persis yang dulu ditangkap Phase 1 lewat outfit_color_score()
+ * dan sempat hilang saat penilaian warna dipindah ke sini.
+ *
+ * Pasangan di dalam satu pakaian tidak dihitung: warna utama dan aksen pada
+ * potong yang sama adalah desain kainnya, bukan padanan yang kita susun.
  *
  * @return array{score: ?float, coverage: float, note: string, detail: array}
  */
 function style_aspect_color(array $items): array
 {
-    // "Motif" bukan warna, melainkan penanda kain bermotif dari palet lama.
-    // Dikeluarkan sepenuhnya di sini: tidak ikut dipasangkan, tidak
-    // memengaruhi nilai, dan tidak dihitung sebagai warna yang diketahui,
-    // karena warna pakaian itu memang belum diketahui. Pengaruhnya dihitung
-    // di aspek motif. Datanya sendiri tidak diubah.
-    $colors = [];
+    $perItem = [];
+    $known = 0;
     foreach ($items as $item) {
-        $canonical = color_canonical($item['color'] ?? null);
-        if ($canonical !== null && $canonical !== 'Motif') {
-            $colors[] = $canonical;
+        $slots = style_item_colors($item);
+        if ($slots) {
+            $known++;
+            $perItem[] = $slots;
         }
     }
 
     $total = count($items);
-    $coverage = $total > 0 ? (float) count($colors) / $total : 0.0;
+    $coverage = $total > 0 ? (float) $known / $total : 0.0;
 
-    if (count($colors) < 2) {
+    // Perlu warna dari minimal dua pakaian yang berbeda untuk bisa menilai
+    // padanan. Satu pakaian berwarna lengkap pun belum bisa dibandingkan.
+    if (count($perItem) < 2) {
         return [
             'score' => null,
             'coverage' => $coverage,
@@ -300,28 +359,43 @@ function style_aspect_color(array $items): array
     }
 
     $sum = 0.0;
-    $pairs = 0;
+    $weightTotal = 0.0;
     $relations = [];
-    for ($i = 0; $i < count($colors); $i++) {
-        for ($j = $i + 1; $j < count($colors); $j++) {
-            $pair = style_color_pair($colors[$i], $colors[$j]);
-            $sum += $pair['score'];
-            $pairs++;
-            $relations[$pair['relation']] = ($relations[$pair['relation']] ?? 0) + 1;
+
+    for ($i = 0; $i < count($perItem); $i++) {
+        for ($j = $i + 1; $j < count($perItem); $j++) {
+            foreach ($perItem[$i] as $a) {
+                foreach ($perItem[$j] as $b) {
+                    $pair = style_color_pair($a['color'], $b['color']);
+                    $weight = $a['weight'] * $b['weight'];
+
+                    $sum += $pair['score'] * $weight;
+                    $weightTotal += $weight;
+
+                    // Hubungan dominan dihitung dari pasangan warna utama
+                    // saja, supaya ringkasannya menyebut yang paling terlihat.
+                    if ($a['role'] === 'utama' && $b['role'] === 'utama') {
+                        $relations[$pair['relation']] = ($relations[$pair['relation']] ?? 0) + 1;
+                    }
+                }
+            }
         }
     }
 
-    $score = $sum / $pairs;
+    $score = $weightTotal > 0.0 ? $sum / $weightTotal : 0.0;
 
     // Warna pengikat: aksen sebuah pakaian yang sama dengan warna utama
-    // pakaian lain. Hanya menambah, tidak pernah mengurangi.
+    // pakaian lain. Bonusnya kecil dan hanya diberikan sekali, berapa pun
+    // banyaknya pengikat, karena pasangan aksen-utama itu sendiri sudah
+    // bernilai penuh di rata-rata berbobot di atas. Tanpa pembatasan ini,
+    // satu aksen yang kebetulan cocok akan dihargai dua kali.
     $tie = style_accent_tie($items);
     if ($tie !== null) {
-        $score = min(1.0, $score + 0.10);
+        $score = min(1.0, $score + STYLE_ACCENT_TIE_BONUS);
     }
 
     arsort($relations);
-    $dominant = (string) array_key_first($relations);
+    $dominant = $relations ? (string) array_key_first($relations) : 'tidak diketahui';
 
     return [
         'score' => $score,

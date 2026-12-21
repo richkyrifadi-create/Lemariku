@@ -278,6 +278,135 @@ check('pakaian bermotif saja tidak bisa dinilai warnanya',
 check('Motif tetap terbaca di aspek motif, bukan hilang begitu saja',
       style_aspect_pattern($motifPlusWarna)['detail']['patterned'] === 1);
 
+echo "\n== Regresi: warna pendukung ikut dinilai, bukan cuma dicocokkan ==\n";
+// Phase 1 menilai aksen lewat outfit_color_score(); saat penilaian warna
+// pindah ke Style Engine, aksen sempat hanya dipakai untuk mendeteksi
+// kecocokan persis, sehingga aksen yang bertabrakan lolos tanpa terdeteksi.
+$tanpaAksen = [
+    it(1, 'Atasan', ['color' => 'Hitam']),
+    it(2, 'Bawahan', ['color' => 'Hitam']),
+];
+$aksenBentrok = [
+    it(1, 'Atasan', ['color' => 'Hitam', 'color_accent' => 'Merah']),
+    it(2, 'Bawahan', ['color' => 'Hitam', 'color_accent' => 'Hijau']),
+];
+$aksenSerasi = [
+    it(1, 'Atasan', ['color' => 'Hitam', 'color_accent' => 'Merah']),
+    it(2, 'Bawahan', ['color' => 'Hitam', 'color_accent' => 'Merah']),
+];
+
+$nTanpa = style_aspect_color($tanpaAksen)['score'];
+$nBentrok = style_aspect_color($aksenBentrok)['score'];
+$nSerasi = style_aspect_color($aksenSerasi)['score'];
+
+// 1. Aksen yang cocok menaikkan nilai secara proporsional.
+check('aksen yang serasi bernilai lebih tinggi daripada yang bertabrakan',
+      $nSerasi > $nBentrok, sprintf('serasi %.4f vs bentrok %.4f', $nSerasi, $nBentrok));
+
+// 2. Aksen yang bertabrakan menurunkan nilai.
+check('aksen yang bertabrakan menurunkan nilai dibanding tanpa aksen',
+      $nBentrok < $nTanpa, sprintf('bentrok %.4f vs tanpa %.4f', $nBentrok, $nTanpa));
+check('penurunannya wajar, bukan terjun bebas',
+      $nBentrok > 0.8, sprintf('dapat %.4f', $nBentrok));
+
+// Warna utama tetap lebih menentukan daripada aksen.
+$utamaBentrok = [
+    it(1, 'Atasan', ['color' => 'Merah']),
+    it(2, 'Bawahan', ['color' => 'Hijau']),
+];
+check('tabrakan warna utama lebih berat daripada tabrakan aksen',
+      style_aspect_color($utamaBentrok)['score'] < $nBentrok,
+      sprintf('utama %.4f vs aksen %.4f', style_aspect_color($utamaBentrok)['score'], $nBentrok));
+check('bobot aksen lebih kecil daripada warna utama', STYLE_ACCENT_WEIGHT < 1.0);
+
+// 3. Aksen yang sama dengan warna utama pakaian lain tetap terdeteksi.
+$pengikat = [
+    it(1, 'Atasan', ['color' => 'Krem']),
+    it(2, 'Bawahan', ['color' => 'Coklat', 'color_accent' => 'Krem']),
+];
+check('aksen yang mengikat ke warna utama pakaian lain tetap terdeteksi',
+      style_aspect_color($pengikat)['detail']['tie'] === 'Krem');
+check('pengikat disebut di catatannya',
+      str_contains(style_aspect_color($pengikat)['note'], 'krem'));
+
+// 8. Bonus pengikat tidak berlebihan: diberikan sekali saja.
+check('bonus pengikat kecil dan hanya sekali', STYLE_ACCENT_TIE_BONUS <= 0.1);
+$duaPengikat = [
+    it(1, 'Atasan', ['color' => 'Krem']),
+    it(2, 'Bawahan', ['color' => 'Coklat', 'color_accent' => 'Krem']),
+    it(3, 'Sepatu', ['color' => 'Navy', 'color_accent' => 'Krem']),
+];
+check('dua pengikat tidak menumpuk jadi bonus ganda',
+      style_aspect_color($duaPengikat)['score'] <= 1.0);
+
+// 4. Aksen NULL tidak menurunkan nilai.
+check('aksen NULL tidak menurunkan nilai',
+      style_aspect_color($tanpaAksen)['score'] >= $nSerasi);
+check('aksen NULL tidak mengurangi coverage',
+      style_aspect_color($tanpaAksen)['coverage'] === 1.0);
+$satuAksen = [
+    it(1, 'Atasan', ['color' => 'Hitam', 'color_accent' => 'Krem']),
+    it(2, 'Bawahan', ['color' => 'Hitam']),
+];
+check('satu pakaian beraksen dan satu tanpa aksen tetap bisa dinilai',
+      style_aspect_color($satuAksen)['score'] !== null);
+
+// 5. Aksen yang sama dengan warna utama pakaian itu sendiri tidak dihitung dua kali.
+$aksenSamaSendiri = [
+    it(1, 'Atasan', ['color' => 'Hitam', 'color_accent' => 'Hitam']),
+    it(2, 'Bawahan', ['color' => 'Hitam']),
+];
+check('aksen yang sama dengan warna sendiri tidak dihitung dua kali',
+      style_aspect_color($aksenSamaSendiri)['score'] === $nTanpa,
+      sprintf('%.4f vs %.4f', style_aspect_color($aksenSamaSendiri)['score'], $nTanpa));
+check('warna satu pakaian didaftar tanpa duplikat',
+      count(style_item_colors(['color' => 'Hitam', 'color_accent' => 'Hitam'])) === 1);
+check('warna utama dan aksen yang berbeda didaftar keduanya',
+      count(style_item_colors(['color' => 'Hitam', 'color_accent' => 'Merah'])) === 2);
+check('warna utama diberi bobot penuh',
+      style_item_colors(['color' => 'Hitam'])[0]['weight'] === 1.0);
+check('aksen diberi bobot pendukung',
+      style_item_colors(['color' => 'Hitam', 'color_accent' => 'Merah'])[1]['weight']
+      === STYLE_ACCENT_WEIGHT);
+
+// 6. Marker Motif tidak memengaruhi Color Score, termasuk sebagai aksen.
+$aksenMotif = [
+    it(1, 'Atasan', ['color' => 'Hitam', 'color_accent' => 'Motif']),
+    it(2, 'Bawahan', ['color' => 'Hitam']),
+];
+check('aksen Motif tidak memengaruhi nilai warna',
+      style_aspect_color($aksenMotif)['score'] === $nTanpa);
+check('aksen Motif tidak masuk daftar warna',
+      count(style_item_colors(['color' => 'Hitam', 'color_accent' => 'Motif'])) === 1);
+check('warna utama Motif dengan aksen sungguhan tetap memakai aksennya',
+      count(style_item_colors(['color' => 'Motif', 'color_accent' => 'Navy'])) === 1
+      && style_item_colors(['color' => 'Motif', 'color_accent' => 'Navy'])[0]['color'] === 'Navy');
+
+// 7. Duplikasi warna tidak menggeser hasil secara tidak masuk akal.
+$tigaSamaTanpaAksen = [
+    it(1, 'Atasan', ['color' => 'Hitam']),
+    it(2, 'Bawahan', ['color' => 'Hitam']),
+    it(3, 'Sepatu', ['color' => 'Hitam']),
+];
+check('tiga pakaian sewarna tetap bernilai penuh',
+      style_aspect_color($tigaSamaTanpaAksen)['score'] === 1.0);
+$tigaSamaBeraksenSama = [
+    it(1, 'Atasan', ['color' => 'Hitam', 'color_accent' => 'Putih']),
+    it(2, 'Bawahan', ['color' => 'Hitam', 'color_accent' => 'Putih']),
+    it(3, 'Sepatu', ['color' => 'Hitam', 'color_accent' => 'Putih']),
+];
+check('menambah pakaian sewarna tidak membuat nilai melonjak aneh',
+      abs(style_aspect_color($tigaSamaBeraksenSama)['score']
+          - style_aspect_color([$tigaSamaBeraksenSama[0], $tigaSamaBeraksenSama[1]])['score'])
+      < 0.05);
+check('nilai warna tidak pernah melebihi satu',
+      style_aspect_color($tigaSamaBeraksenSama)['score'] <= 1.0);
+check('nilai warna tidak pernah negatif',
+      style_aspect_color([
+          it(1, 'Atasan', ['color' => 'Merah', 'color_accent' => 'Hijau']),
+          it(2, 'Bawahan', ['color' => 'Hijau', 'color_accent' => 'Merah']),
+      ])['score'] >= 0.0);
+
 echo "\n== 8. Atribut NULL tidak pernah jadi penalti ==\n";
 $kosong = [it(1, 'Atasan'), it(2, 'Bawahan')];
 check('gaya kosong mengembalikan null, bukan nol',
