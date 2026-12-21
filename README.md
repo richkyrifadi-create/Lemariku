@@ -77,6 +77,8 @@ sehingga bisa diuji tanpa server:
 
 ```bash
 php tests/outfit_engine_test.php
+php tests/style_engine_test.php
+php tests/rotation_engine_test.php
 php tests/wardrobe_test.php
 ```
 

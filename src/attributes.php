@@ -42,6 +42,28 @@ const ITEM_PATTERN_FALLBACK = 'Plain';
 const ATTR_UNSET_LABEL = 'Belum ditentukan';
 
 /**
+ * Peta kategori ke slot outfit.
+ *
+ * Diletakkan di sini, bukan di mesin rekomendasi, karena Style Engine dan
+ * Rotation Engine sama-sama membutuhkannya sementara keduanya tidak boleh
+ * saling memanggil. outfit_slot_of() di outfit_engine.php meneruskan ke
+ * fungsi ini, jadi pemanggil lama tidak perlu diubah.
+ *
+ * Kategori di luar daftar ini mengembalikan null dan diabaikan mesin.
+ */
+function item_slot_of(string $categoryName): ?string
+{
+    return [
+        'Atasan' => 'top',
+        'Bawahan' => 'bottom',
+        'Dress' => 'dress',
+        'Outerwear' => 'outer',
+        'Sepatu' => 'shoes',
+        'Aksesoris' => 'accessory',
+    ][$categoryName] ?? null;
+}
+
+/**
  * Validasi tingkat kerapian dari kiriman form.
  * Mengembalikan 1, 2, 3, atau null bila kosong.
  *

@@ -30,6 +30,17 @@ $slots = array_count_values(array_filter(
     array_map(fn($i) => outfit_slot_of((string) $i['category_name']), $clean)
 ));
 
+// Berapa pakaian yang karakteristiknya sudah diisi. Ditampilkan supaya
+// hubungan sebab-akibatnya kelihatan: makin lengkap atributnya, makin
+// tajam penilaian gayanya.
+$withAttributes = 0;
+foreach ($items as $item) {
+    if (attr_is_set($item['formality'] ?? null) || attr_is_set($item['style'] ?? null)
+        || attr_is_set($item['fit'] ?? null) || attr_is_set($item['pattern'] ?? null)) {
+        $withAttributes++;
+    }
+}
+
 render_header('Outfit');
 ?>
 <p class="eyebrow rv">Rekomendasi</p>
@@ -44,10 +55,17 @@ render_header('Outfit');
     <a class="btn-link" href="outfit.php?v=<?= ($seed + 1) % 1000 ?>">Acak ulang</a>
   </div>
 
-  <?php foreach ($outfits as $index => $outfit): ?>
+  <?php if ($withAttributes < count($items)): ?>
+    <p class="muted center rv note-attr">
+      <?= (int) $withAttributes ?> dari <?= count($items) ?> pakaian sudah punya karakteristik.
+      Makin banyak yang diisi, makin tajam penilaian gayanya.
+    </p>
+  <?php endif; ?>
+
+  <?php foreach ($outfits as $outfit): ?>
     <section class="outfit rv">
       <div class="section-head">
-        <h2>Pilihan <?= $index + 1 ?></h2>
+        <h2><?= e($outfit['kind_label']) ?></h2>
         <span class="count"><?= count($outfit['items']) ?> item</span>
       </div>
 
@@ -124,6 +142,23 @@ render_header('Outfit');
           <li><?= e($reason) ?></li>
         <?php endforeach; ?>
       </ul>
+
+      <details class="judge">
+        <summary>Rincian penilaian</summary>
+        <dl class="judge-list">
+          <?php foreach ($outfit['breakdown'] as $row): ?>
+            <div<?= $row['limited'] ? ' class="limited"' : '' ?>>
+              <dt><?= e($row['label']) ?></dt>
+              <dd>
+                <?= e($row['note']) ?>
+                <?php if ($row['limited']): ?>
+                  <span class="tag">informasi terbatas</span>
+                <?php endif; ?>
+              </dd>
+            </div>
+          <?php endforeach; ?>
+        </dl>
+      </details>
     </section>
   <?php endforeach; ?>
 

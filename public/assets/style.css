@@ -717,3 +717,83 @@ label input, label select, label textarea {
   .js .rv, .js .rv.in { opacity: 1 !important; transform: none !important; }
   * { transition: none !important; animation: none !important; }
 }
+
+/* ---- Rincian penilaian rekomendasi (Phase 2) ---- */
+
+.note-attr {
+  max-width: 46ch;
+  margin-inline: auto;
+  font-size: .82rem;
+}
+
+.judge {
+  max-width: 620px;
+  margin: 1.1rem auto 0;
+  border-top: 1px solid var(--line);
+  padding-top: .65rem;
+}
+
+.judge > summary {
+  cursor: pointer;
+  list-style: none;
+  text-align: center;
+  font-size: .72rem;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--mid);
+  transition: color .3s cubic-bezier(.19, 1, .22, 1);
+}
+
+.judge > summary::-webkit-details-marker { display: none; }
+
+.judge > summary::after {
+  content: " +";
+  font-weight: 500;
+}
+
+.judge[open] > summary::after { content: " \2212"; }
+
+.judge > summary:hover { color: var(--ink); }
+
+.judge-list {
+  margin: .8rem 0 0;
+  display: grid;
+  gap: .55rem;
+}
+
+.judge-list > div {
+  display: grid;
+  grid-template-columns: 7.5rem 1fr;
+  gap: .6rem;
+  align-items: baseline;
+}
+
+.judge-list dt {
+  font-size: .72rem;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--mid);
+}
+
+.judge-list dd {
+  margin: 0;
+  font-size: .88rem;
+}
+
+.judge-list .limited dd { color: var(--mid); }
+
+.judge-list .tag {
+  display: inline-block;
+  margin-left: .35rem;
+  padding: .05rem .4rem;
+  border: 1px solid var(--line);
+  font-size: .66rem;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--mid);
+  white-space: nowrap;
+}
+
+@media (max-width: 520px) {
+  .judge-list > div { grid-template-columns: 1fr; gap: .15rem; }
+}
