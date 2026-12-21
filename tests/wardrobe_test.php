@@ -204,6 +204,115 @@ $campuran[0]['style'] = 'Formal';
 check('campuran NULL dan terisi tidak membuat error',
       count(suggest_outfits($campuran, ['today' => $hariIni], 3)) >= 1);
 
+// ---------------------------------------------------------------------------
+// Regresi Phase 2: bentuk keluaran repository harus benar-benar cocok dengan
+// yang dibutuhkan Rotation Engine. Diuji memakai keluaran asli dari SQLite,
+// bukan array buatan, karena justru di sambungan itulah bugnya bersembunyi.
+// ---------------------------------------------------------------------------
+
+echo "\n== Regresi: tanggal riwayat sampai utuh ke Rotation Engine ==\n";
+$pdo = fresh_db();
+$pdo->prepare('INSERT INTO items (user_id, category_id, name, color, season)
+               VALUES (1,1,?,?,"Semua musim")')->execute(['Atasan A', 'Hitam']);
+$pdo->prepare('INSERT INTO items (user_id, category_id, name, color, season)
+               VALUES (1,2,?,?,"Semua musim")')->execute(['Bawahan B', 'Krem']);
+$pdo->prepare('INSERT INTO items (user_id, category_id, name, color, season)
+               VALUES (1,5,?,?,"Semua musim")')->execute(['Sepatu C', 'Coklat']);
+
+$kemarin = date('Y-m-d', strtotime($hariIni . ' -1 day'));
+$lama = date('Y-m-d', strtotime($hariIni . ' -40 days'));
+$catat = $pdo->prepare('INSERT INTO wear_logs (item_id, worn_on) VALUES (?, ?)');
+foreach ([[1, $kemarin], [2, $kemarin], [3, $kemarin], [1, $lama], [2, $lama]] as $baris) {
+    $catat->execute($baris);
+}
+
+$combos = wardrobe_recent_combos($pdo, 1, date('Y-m-d', strtotime($hariIni . ' -14 days')));
+check('repository mengembalikan riwayat berkunci tanggal',
+      array_key_exists($kemarin, $combos), 'kunci: ' . implode(', ', array_keys($combos)));
+check('kuncinya tanggal sungguhan, bukan indeks angka',
+      array_keys($combos) !== range(0, count($combos) - 1));
+check('riwayat di luar jendela tidak ikut terbawa',
+      !array_key_exists($lama, $combos));
+
+$riwayat = rotation_history_from_wear_logs($combos);
+check('konversi riwayat mempertahankan tanggal',
+      ($riwayat[0]['date'] ?? '') === $kemarin, 'dapat ' . ($riwayat[0]['date'] ?? '(kosong)'));
+check('konversi riwayat mempertahankan daftar pakaian',
+      ($riwayat[0]['items'] ?? []) === [1, 2, 3]);
+
+// Inilah bug yang pernah lolos: tanggal dibuang, indeks "0" dibaca sebagai
+// tahun 1970, dan penalti pengulangan tidak pernah menyala sama sekali.
+$penalti = rotation_repetition([1, 2, 3], $riwayat, $hariIni);
+check('kombinasi yang dipakai kemarin benar-benar kena penalti',
+      $penalti > 0.8, 'dapat ' . round($penalti, 3));
+check('kombinasi yang belum pernah dipakai tidak kena penalti',
+      rotation_repetition([9, 8, 7], $riwayat, $hariIni) === 0.0);
+
+check('tanggal yang tidak berbentuk tanggal ditolak, bukan ditebak',
+      rotation_days_since('0', $hariIni) === null);
+check('tanggal rusak tidak menghasilkan penalti palsu',
+      rotation_repetition([1, 2, 3], [['items' => [1, 2, 3], 'date' => '0']], $hariIni) === 0.0);
+
+echo "\n== Regresi: jendela 60 hari untuk frekuensi pemakaian ==\n";
+$jauh = date('Y-m-d', strtotime($hariIni . ' -200 days'));
+$catat->execute([3, $jauh]);
+$catat->execute([3, date('Y-m-d', strtotime($hariIni . ' -210 days'))]);
+
+$daftar = wardrobe_list($pdo, 1, ['today' => $hariIni]);
+$perNama = [];
+foreach ($daftar as $baris) {
+    $perNama[$baris['name']] = $baris;
+}
+
+check('awal jendela tepat 60 hari ke belakang',
+      wardrobe_usage_window_start($hariIni)
+      === date('Y-m-d', strtotime($hariIni . ' -60 days')));
+check('pemakaian di dalam 60 hari ikut dihitung',
+      (int) $perNama['Atasan A']['wear_count'] === 2,
+      'dapat ' . $perNama['Atasan A']['wear_count']);
+check('pemakaian di luar 60 hari tidak dihitung untuk pemerataan',
+      (int) $perNama['Sepatu C']['wear_count'] === 1,
+      'dapat ' . $perNama['Sepatu C']['wear_count']);
+check('total seluruh riwayat tetap tersedia terpisah',
+      (int) $perNama['Sepatu C']['wear_count_total'] === 3,
+      'dapat ' . $perNama['Sepatu C']['wear_count_total']);
+check('riwayat lama tidak dihapus dari basis data',
+      (int) $pdo->query('SELECT COUNT(*) FROM wear_logs')->fetchColumn() === 7);
+check('kesegaran tetap memakai pemakaian terakhir yang sebenarnya',
+      $perNama['Sepatu C']['last_worn'] === $kemarin,
+      'dapat ' . var_export($perNama['Sepatu C']['last_worn'], true));
+
+// Pakaian yang terakhir dipakai di luar jendela: kesegarannya harus tetap
+// tahu tanggal aslinya, walau frekuensinya nol.
+$pdo->prepare('INSERT INTO items (user_id, category_id, name, color, season)
+               VALUES (1,1,?,?,"Semua musim")')->execute(['Atasan Tua', 'Navy']);
+$catat->execute([4, $jauh]);
+$daftarTua = wardrobe_list($pdo, 1, ['today' => $hariIni]);
+$tua = null;
+foreach ($daftarTua as $baris) {
+    if ($baris['name'] === 'Atasan Tua') {
+        $tua = $baris;
+    }
+}
+check('pakaian yang lama tidak dipakai berfrekuensi nol di jendela',
+      (int) $tua['wear_count'] === 0, 'dapat ' . $tua['wear_count']);
+check('tetapi tanggal pemakaian terakhirnya tetap diketahui',
+      $tua['last_worn'] === $jauh, 'dapat ' . var_export($tua['last_worn'], true));
+check('sehingga kesegarannya tetap terhitung penuh',
+      rotation_freshness($tua['last_worn'], $hariIni) === 1.0);
+
+check('pengguna lain tetap tidak terbawa oleh kueri berjendela',
+      wardrobe_list($pdo, 2, ['today' => $hariIni]) === []);
+
+echo "\n== Regresi: riwayat tipis tidak memberi confidence palsu ==\n";
+$tipis = rotation_score(
+    [['id' => 1, 'name' => 'A', 'category_name' => 'Atasan', 'last_worn' => null, 'wear_count' => 0]],
+    ['today' => $hariIni, 'average_wear' => 1.0, 'history_size' => 3]
+);
+check('riwayat di bawah ambang menurunkan confidence', $tipis['confidence'] < 1.0);
+check('pemerataan tidak dihitung saat riwayat tipis',
+      $tipis['parts']['utilization'] === null);
+
 echo "\n";
 echo str_repeat('-', 46) . "\n";
 echo sprintf("  %d lolos, %d gagal\n", $passed, $failed);

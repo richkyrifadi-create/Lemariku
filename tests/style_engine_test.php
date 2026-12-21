@@ -252,6 +252,32 @@ check('warna Motif ikut dihitung di aspek motif',
 check('warna Motif tidak dinilai punya hubungan sudut warna',
       style_color_pair('Motif', 'Merah')['relation'] === 'bermotif');
 
+// Regresi: "Motif" pernah ikut masuk ke penilaian warna dan menggeser
+// nilainya, padahal ia penanda kain bermotif, bukan warna.
+$motifPlusWarna = [
+    it(1, 'Atasan', ['color' => 'Motif']),
+    it(2, 'Bawahan', ['color' => 'Hitam']),
+    it(3, 'Sepatu', ['color' => 'Putih']),
+];
+$tanpaMotif = [
+    it(2, 'Bawahan', ['color' => 'Hitam']),
+    it(3, 'Sepatu', ['color' => 'Putih']),
+];
+check('Motif tidak memengaruhi nilai warna sama sekali',
+      style_aspect_color($motifPlusWarna)['score'] === style_aspect_color($tanpaMotif)['score'],
+      'dengan ' . style_aspect_color($motifPlusWarna)['score']
+      . ' vs tanpa ' . style_aspect_color($tanpaMotif)['score']);
+check('Motif tidak dihitung sebagai warna yang diketahui',
+      abs(style_aspect_color($motifPlusWarna)['coverage'] - 2 / 3) < 0.001,
+      'dapat ' . style_aspect_color($motifPlusWarna)['coverage']);
+check('pakaian bermotif saja tidak bisa dinilai warnanya',
+      style_aspect_color([
+          it(1, 'Atasan', ['color' => 'Motif']),
+          it(2, 'Bawahan', ['color' => 'Motif']),
+      ])['score'] === null);
+check('Motif tetap terbaca di aspek motif, bukan hilang begitu saja',
+      style_aspect_pattern($motifPlusWarna)['detail']['patterned'] === 1);
+
 echo "\n== 8. Atribut NULL tidak pernah jadi penalti ==\n";
 $kosong = [it(1, 'Atasan'), it(2, 'Bawahan')];
 check('gaya kosong mengembalikan null, bukan nol',

@@ -10,15 +10,22 @@ $pdo = db();
 // Tombol "Acak ulang" cuma menggeser pemecah seri, tidak mengubah skor.
 $seed = max(0, min(999, (int) ($_GET['v'] ?? 0)));
 
-$items = wardrobe_list($pdo, $userId);
+$today = date('Y-m-d');
+
+// 'today' menentukan jendela 60 hari untuk menghitung frekuensi pemakaian.
+// Diteruskan secara eksplisit supaya halaman dan mesin memakai tanggal yang
+// sama persis, termasuk saat dijalankan lewat pengujian.
+$items = wardrobe_list($pdo, $userId, ['today' => $today]);
 
 // Kombinasi yang dipakai bersamaan belakangan, dipakai untuk menghindari
-// menyarankan padanan yang itu-itu saja.
-$since = date('Y-m-d', strtotime('-' . OUTFIT_RECENT_DAYS . ' days'));
+// menyarankan padanan yang itu-itu saja. Kuncinya tanggal, dan tanggal itu
+// harus sampai utuh ke Rotation Engine.
+$since = date('Y-m-d', strtotime($today . ' -' . OUTFIT_RECENT_DAYS . ' days'));
 $recentCombos = wardrobe_recent_combos($pdo, $userId, $since);
 
 $season = outfit_current_season();
 $outfits = suggest_outfits($items, [
+    'today' => $today,
     'season' => $season,
     'recent_combos' => $recentCombos,
     'seed' => $seed,

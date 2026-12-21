@@ -274,10 +274,15 @@ function style_color_pair(?string $a, ?string $b): array
  */
 function style_aspect_color(array $items): array
 {
+    // "Motif" bukan warna, melainkan penanda kain bermotif dari palet lama.
+    // Dikeluarkan sepenuhnya di sini: tidak ikut dipasangkan, tidak
+    // memengaruhi nilai, dan tidak dihitung sebagai warna yang diketahui,
+    // karena warna pakaian itu memang belum diketahui. Pengaruhnya dihitung
+    // di aspek motif. Datanya sendiri tidak diubah.
     $colors = [];
     foreach ($items as $item) {
         $canonical = color_canonical($item['color'] ?? null);
-        if ($canonical !== null) {
+        if ($canonical !== null && $canonical !== 'Motif') {
             $colors[] = $canonical;
         }
     }

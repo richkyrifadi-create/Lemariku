@@ -85,7 +85,22 @@ function rotation_days_since(?string $lastWorn, string $today): ?int
     if ($lastWorn === null || $lastWorn === '') {
         return null;
     }
-    return (int) floor((strtotime($today) - strtotime($lastWorn)) / 86400);
+
+    // Hanya tanggal berbentuk YYYY-MM-DD yang diterima. Tanpa pemeriksaan
+    // ini, string seperti "0" tetap diterima strtotime() dan menghasilkan
+    // tanggal tahun 1970 yang terlihat masuk akal, sehingga kesalahan data
+    // berubah jadi perhitungan yang salah diam-diam.
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $lastWorn)) {
+        return null;
+    }
+
+    $worn = strtotime($lastWorn);
+    $now = strtotime($today);
+    if ($worn === false || $now === false) {
+        return null;
+    }
+
+    return (int) floor(($now - $worn) / 86400);
 }
 
 /**
@@ -189,6 +204,9 @@ function rotation_repetition(array $itemIds, array $history, string $today): flo
         $share = $overlap / max(count($itemIds), count($past));
 
         // Pengulangan yang baru terjadi lebih mengganggu daripada yang lama.
+        // Tanggal yang tidak terbaca diperlakukan sebagai sangat lama, yaitu
+        // tidak menghukum: lebih baik melewatkan satu penalti daripada
+        // menghukum kombinasi karena data yang tidak bisa dipercaya.
         $days = rotation_days_since($entry['date'] ?? null, $today) ?? 999;
         $recency = max(0.0, 1.0 - $days / 14);
 

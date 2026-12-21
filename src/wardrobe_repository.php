@@ -16,6 +16,7 @@ declare(strict_types=1);
  */
 
 require_once __DIR__ . '/attributes.php';
+require_once __DIR__ . '/rotation_engine.php';
 
 /**
  * Daftar kolom yang dibaca untuk satu pakaian, dipakai bersama oleh
@@ -28,8 +29,26 @@ function wardrobe_select_columns(): string
             i.price, i.image, i.is_laundry,
             DATE(i.created_at) AS created_on,
             c.name AS category_name,
-            COUNT(w.id) AS wear_count,
+            COUNT(w.id) AS wear_count_total,
+            SUM(CASE WHEN w.worn_on >= ? THEN 1 ELSE 0 END) AS wear_count,
             MAX(w.worn_on) AS last_worn';
+}
+
+/**
+ * Tanggal awal jendela perhitungan frekuensi pemakaian.
+ *
+ * wear_count dihitung hanya di dalam jendela ini, bukan sepanjang seluruh
+ * riwayat, supaya pemerataan menilai kebiasaan yang sedang berjalan dan
+ * bukan kebiasaan tahun lalu. wear_count_total tetap dikembalikan untuk
+ * keperluan tampilan, dan last_worn tetap memakai seluruh riwayat sehingga
+ * kesegaran tidak ikut terpotong.
+ *
+ * Tidak ada baris wear_logs yang dihapus atau diubah.
+ */
+function wardrobe_usage_window_start(?string $today = null): string
+{
+    $base = $today ?? date('Y-m-d');
+    return date('Y-m-d', strtotime($base . ' -' . ROTATION_USAGE_WINDOW_DAYS . ' days'));
 }
 
 /**
@@ -46,7 +65,11 @@ function wardrobe_list(PDO $pdo, int $userId, array $filters = []): array
             JOIN categories c ON c.id = i.category_id
             LEFT JOIN wear_logs w ON w.item_id = i.id
             WHERE i.user_id = ?';
-    $params = [$userId];
+
+    // Penanda jendela berdiri lebih dulu di dalam SELECT, jadi nilainya
+    // diikat sebelum user_id. Tetap prepared statement, dan penyaringan
+    // user_id tidak berubah sama sekali.
+    $params = [wardrobe_usage_window_start($filters['today'] ?? null), $userId];
 
     $q = trim((string) ($filters['q'] ?? ''));
     if ($q !== '') {
@@ -105,9 +128,16 @@ function wardrobe_recent_combos(PDO $pdo, int $userId, string $since): array
 
     $byDate = [];
     foreach ($stmt->fetchAll() as $row) {
-        $byDate[$row['worn_on']][] = (int) $row['item_id'];
+        $byDate[(string) $row['worn_on']][] = (int) $row['item_id'];
     }
-    return array_values($byDate);
+
+    // Tanggalnya dipertahankan sebagai kunci. Sebelumnya di sini ada
+    // array_values() yang membuangnya, sehingga Rotation Engine membaca
+    // indeks "0" dan "1" sebagai tanggal, mengiranya tahun 1970, dan
+    // menyimpulkan tidak ada kombinasi yang baru dipakai. Akibatnya penalti
+    // pengulangan tidak pernah menyala sama sekali.
+    krsort($byDate);
+    return $byDate;
 }
 
 /**
