@@ -90,6 +90,7 @@ SQLite sementara di memori.
 
 - Query memakai prepared statement (PDO)
 - Output di-escape dengan `htmlspecialchars`
+- Percobaan login dibatasi: 5 gagal per akun dan 20 per alamat IP dalam 15 menit
 - Token CSRF pada semua form yang mengubah data
 - Setiap query dibatasi `user_id` pemilik data
 - Validasi tipe file dengan `finfo` (bukan dari ekstensi nama file), nama file diacak

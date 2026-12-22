@@ -60,3 +60,13 @@ CREATE TABLE IF NOT EXISTS feedback (
   created_at DATETIME NOT NULL,
   INDEX idx_feedback_ip_time (ip, created_at)
 ) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS auth_attempts (
+  id           INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  action       VARCHAR(10) NOT NULL,
+  ip           VARCHAR(45) NOT NULL,
+  account_key  CHAR(64) NOT NULL DEFAULT '',
+  attempted_at DATETIME NOT NULL,
+  INDEX idx_auth_lookup (action, ip, account_key),
+  INDEX idx_auth_time (attempted_at)
+) ENGINE=InnoDB;

@@ -1,5 +1,6 @@
 <?php
 require __DIR__ . '/../src/bootstrap.php';
+require __DIR__ . '/../src/auth_throttle.php';
 require __DIR__ . '/../src/layout.php';
 
 if (current_user_id() !== null) {
@@ -14,17 +15,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $email = trim((string) ($_POST['email'] ?? ''));
     $password = (string) ($_POST['password'] ?? '');
 
-    $stmt = db()->prepare('SELECT id, name, password_hash FROM users WHERE email = ?');
+    $pdo = db();
+    $stmt = $pdo->prepare('SELECT id, name, password_hash FROM users WHERE email = ?');
     $stmt->execute([$email]);
     $user = $stmt->fetch();
 
-    if ($user && password_verify($password, $user['password_hash'])) {
+    $ip = client_ip();
+    $accountKey = auth_account_key($user ? (int) $user['id'] : null, $email);
+
+    if (!auth_attempt($pdo, 'login', $ip, $accountKey)) {
+        http_response_code(429);
+        $error = 'Terlalu banyak percobaan. Coba lagi dalam ' . AUTH_WINDOW_MINUTES . ' menit.';
+    } elseif ($user && password_verify($password, $user['password_hash'])) {
+        auth_clear($pdo, $ip, $accountKey);
         session_regenerate_id(true);
         $_SESSION['user_id'] = (int) $user['id'];
         $_SESSION['user_name'] = $user['name'];
         redirect('index.php');
+    } else {
+        $error = 'Email atau kata sandi salah.';
     }
-    $error = 'Email atau kata sandi salah.';
 }
 
 render_header('Masuk');
