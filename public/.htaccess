@@ -1,0 +1,3 @@
+# Membuka kembali folder ini setelah .htaccess di atasnya menutup semuanya.
+Require all granted
+Options -Indexes

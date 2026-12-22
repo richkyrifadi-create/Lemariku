@@ -27,6 +27,10 @@ Dibangun dengan PHP native (PDO) dan MySQL, tanpa framework.
 
 Pengaturan bawaan sudah cocok dengan XAMPP (user `root`, tanpa password).
 
+Folder selain `public/` ditutup oleh `.htaccess`, jadi `.git`, `src/`, dan
+`schema.sql` tidak bisa dibuka lewat browser. Untuk memastikan, buka
+`http://localhost/lemariku/schema.sql`: hasilnya harus *Forbidden*.
+
 ## Menjalankan tanpa XAMPP
 
 Butuh PHP 8.1+ dengan ekstensi `pdo_mysql` dan `fileinfo`, serta MySQL 8 atau MariaDB.
@@ -59,6 +63,22 @@ lemariku/
         ├── style.css       # Tema editorial monokrom
         └── app.js          # Reveal halus saat scroll
 ```
+
+## Sebelum ditaruh online
+
+1. Arahkan `DocumentRoot` ke folder `public/`, bukan ke folder proyek.
+   `.htaccess` hanya dibaca Apache; di Nginx langkah ini satu-satunya pelindung.
+
+   ```apache
+   <VirtualHost *:80>
+     ServerName lemariku.contoh.id
+     DocumentRoot "/var/www/lemariku/public"
+     <Directory "/var/www/lemariku/public">
+       AllowOverride All
+       Require all granted
+     </Directory>
+   </VirtualHost>
+   ```
 
 ## Skema database
 

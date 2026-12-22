@@ -1,0 +1,4 @@
+# Hanya folder public/ yang boleh dibuka lewat web. Berkas ini menutup .git,
+# schema.sql, src/, tests/, dan lainnya kalau proyek ditaruh di htdocs.
+# Untuk server online, tetap arahkan DocumentRoot ke public/ (lihat README).
+Require all denied
