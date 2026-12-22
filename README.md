@@ -25,7 +25,7 @@ Dibangun dengan PHP native (PDO) dan MySQL, tanpa framework.
 3. Buka `http://localhost/phpmyadmin`, masuk tab **Import**, pilih `schema.sql`, klik **Import**
 4. Buka `http://localhost/lemariku/public/`, lalu daftar akun baru
 
-Pengaturan bawaan sudah cocok dengan XAMPP (user `root`, tanpa password).
+Pengaturan bawaan sudah cocok dengan XAMPP (user `root`, tanpa password). Jangan dipakai di server online.
 
 Folder selain `public/` ditutup oleh `.htaccess`, jadi `.git`, `src/`, dan
 `schema.sql` tidak bisa dibuka lewat browser. Untuk memastikan, buka
@@ -78,6 +78,23 @@ lemariku/
        Require all granted
      </Directory>
    </VirtualHost>
+   ```
+
+2. Buat pengguna basis data khusus. Bawaan `root` tanpa kata sandi hanya
+   untuk XAMPP di laptop sendiri. Ganti kata sandinya, lalu jalankan:
+
+   ```sql
+   CREATE USER 'lemariku_app'@'localhost' IDENTIFIED BY 'GANTI_DENGAN_SANDI_ACAK_PANJANG';
+   GRANT SELECT, INSERT, UPDATE, DELETE ON lemariku.* TO 'lemariku_app'@'localhost';
+   ```
+
+   Aplikasi tidak butuh hak lain. Migrasi tetap dijalankan dengan akun admin.
+   Isi kredensialnya di dalam blok `<VirtualHost>`, bukan di kode:
+
+   ```apache
+   SetEnv DB_HOST localhost
+   SetEnv DB_USER lemariku_app
+   SetEnv DB_PASS "GANTI_DENGAN_SANDI_ACAK_PANJANG"
    ```
 
 ## Skema database
