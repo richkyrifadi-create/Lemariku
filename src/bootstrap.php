@@ -260,6 +260,21 @@ function client_ip(): string
 }
 
 /**
+ * Antrekan kiriman masukan dari IP yang sama, supaya kiriman yang datang
+ * bersamaan tidak sama-sama lolos hitungan batas. Kuncinya lepas sendiri
+ * saat koneksi basis data ditutup di akhir permintaan.
+ */
+function feedback_lock(PDO $pdo, string $ip): void
+{
+    $stmt = $pdo->prepare('SELECT GET_LOCK(?, 5)');
+    $stmt->execute(['lemariku_masukan_' . md5($ip)]);
+    if ((int) $stmt->fetchColumn() !== 1) {
+        http_response_code(503);
+        exit('Server sedang sibuk. Coba lagi sebentar.');
+    }
+}
+
+/**
  * Batasi pengiriman masukan: maksimal FEEDBACK_RATE_LIMIT kali
  * dalam FEEDBACK_RATE_WINDOW_MINUTES menit per alamat IP.
  */

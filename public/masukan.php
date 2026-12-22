@@ -51,6 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // foto baru ditulis ke disk paling akhir. Kalau dibalik, kiriman yang
     // sengaja dibuat gagal tetap meninggalkan foto dan bisa memenuhi disk.
     $ip = client_ip();
+    feedback_lock($pdo, $ip);
     if (feedback_rate_exceeded($pdo, $ip)) {
         $errors = ['Kamu sudah mengirim ' . FEEDBACK_RATE_LIMIT . ' masukan dalam '
             . FEEDBACK_RATE_WINDOW_MINUTES . ' menit terakhir. Coba lagi nanti.'];
