@@ -29,6 +29,37 @@ define('FEEDBACK_RATE_WINDOW_MINUTES', 10);
 
 require_once __DIR__ . '/colors.php';
 
+// Rincian error hanya ke log. Untuk melihatnya di layar saat mengembangkan,
+// pasang "SetEnv APP_DEBUG 1" di Apache; jangan pernah di server online.
+define('APP_DEBUG', getenv('APP_DEBUG') === '1');
+
+if (PHP_SAPI !== 'cli') {
+    ini_set('display_errors', APP_DEBUG ? '1' : '0');
+    ini_set('log_errors', '1');
+    if (!APP_DEBUG) {
+        set_exception_handler(function (Throwable $exception): void {
+            error_log((string) $exception);
+            http_response_code(500);
+            echo 'Terjadi kesalahan di server. Rinciannya tercatat di log error PHP.';
+        });
+    }
+    send_security_headers();
+}
+
+function send_security_headers(): void
+{
+    header_remove('X-Powered-By');
+    header('X-Content-Type-Options: nosniff');
+    header('X-Frame-Options: DENY');
+    header('Referrer-Policy: same-origin');
+    // Tidak ada skrip inline yang diizinkan: semua JavaScript harus dari
+    // public/assets. style-src-attr diperlukan untuk contoh warna palet.
+    header("Content-Security-Policy: default-src 'self'; script-src 'self'; "
+        . "style-src 'self' https://fonts.googleapis.com; style-src-attr 'unsafe-inline'; "
+        . "font-src https://fonts.gstatic.com; img-src 'self'; object-src 'none'; "
+        . "base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+}
+
 /** Cookie sesi hanya diberi tanda Secure saat HTTPS, supaya XAMPP lokal tetap jalan. */
 function is_https(): bool
 {

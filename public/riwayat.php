@@ -62,7 +62,7 @@ render_header('Riwayat');
             <h3><?= e($entry['name']) ?></h3>
             <p><?= e($entry['category_name']) ?></p>
             <div class="actions">
-              <form method="post" action="wear.php" onsubmit="return confirm('Hapus catatan pemakaian ini?')">
+              <form method="post" action="wear.php" data-confirm="Hapus catatan pemakaian ini?">
                 <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
                 <input type="hidden" name="item_id" value="<?= (int) $entry['item_id'] ?>">
                 <input type="hidden" name="worn_on" value="<?= e($entry['worn_on']) ?>">

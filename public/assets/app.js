@@ -25,3 +25,26 @@
 
   items.forEach(function (el) { obs.observe(el); });
 })();
+
+/* Minta kepastian sebelum mengirim form yang menghapus data. */
+document.addEventListener('submit', function (event) {
+  var message = event.target.getAttribute('data-confirm');
+  if (message && !window.confirm(message)) {
+    event.preventDefault();
+  }
+});
+
+/* Penghitung karakter di form masukan. */
+(function () {
+  var box = document.getElementById('message');
+  var now = document.getElementById('count-now');
+  if (!box || !now) return;
+
+  function update() {
+    var len = box.value.length;
+    now.textContent = len;
+    now.className = (len > 0 && len < box.minLength) ? 'count-short' : '';
+  }
+  box.addEventListener('input', update);
+  update();
+})();

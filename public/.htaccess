@@ -1,3 +1,8 @@
 # Membuka kembali folder ini setelah .htaccess di atasnya menutup semuanya.
 Require all granted
 Options -Indexes
+
+# Berkas statis tidak lewat PHP, jadi headernya dipasang di sini.
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+</IfModule>

@@ -154,20 +154,4 @@ render_header('Masukan');
   </div>
 </form>
 
-<script>
-(function () {
-  var box = document.getElementById('message');
-  var now = document.getElementById('count-now');
-  var min = <?= FEEDBACK_MESSAGE_MIN ?>;
-  if (!box || !now) return;
-
-  function update() {
-    var len = box.value.length;
-    now.textContent = len;
-    now.className = (len > 0 && len < min) ? 'count-short' : '';
-  }
-  box.addEventListener('input', update);
-  update();
-})();
-</script>
 <?php render_footer();

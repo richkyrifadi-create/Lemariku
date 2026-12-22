@@ -97,6 +97,13 @@ lemariku/
    SetEnv DB_PASS "GANTI_DENGAN_SANDI_ACAK_PANJANG"
    ```
 
+3. Pasang HTTPS. Cookie sesi otomatis diberi tanda `Secure`.
+4. Jangan pasang `APP_DEBUG`. Tanpa itu, rincian error hanya masuk log.
+
+Saat mengembangkan di XAMPP, tambahkan `SetEnv APP_DEBUG 1` di `httpd.conf`
+kalau ingin error tampil di layar. Log-nya ada di `C:\xampp\php\logs\` atau
+`C:\xampp\apache\logs\error.log`.
+
 ## Skema database
 
 ```
@@ -131,6 +138,10 @@ SQLite sementara di memori.
 - Token CSRF pada semua form yang mengubah data
 - Setiap query dibatasi `user_id` pemilik data
 - Validasi tipe file dengan `finfo` (bukan dari ekstensi nama file), nama file diacak
+- Foto disimpan hanya setelah batas pengiriman dan validasi lolos
+- Cookie sesi HttpOnly, SameSite, dan Secure saat HTTPS; keluar lewat POST
+- Header keamanan (CSP tanpa skrip inline, anti-iframe, nosniff)
+- Folder selain `public/` tidak bisa dibuka lewat web
 - Folder `uploads/` tidak bisa mengeksekusi PHP
 
 ## Rencana berikutnya

@@ -40,7 +40,7 @@ function render_header(string $title): void
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="<?= e(asset('style.css')) ?>">
-  <script>document.documentElement.className += ' js';</script>
+  <script src="<?= e(asset('boot.js')) ?>"></script>
 </head>
 <body>
 <header class="topbar">
@@ -177,7 +177,7 @@ function render_item_card(array $it): void
             <button type="submit" class="link"><?= $it['is_laundry'] ? 'Sudah dicuci' : 'Perlu dicuci' ?></button>
           </form>
           <a href="item_form.php?id=<?= (int) $it['id'] ?>">Edit</a>
-          <form method="post" action="item_delete.php" onsubmit="return confirm('Hapus pakaian ini?')">
+          <form method="post" action="item_delete.php" data-confirm="Hapus pakaian ini?">
             <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
             <input type="hidden" name="id" value="<?= (int) $it['id'] ?>">
             <button type="submit" class="link danger">Hapus</button>
