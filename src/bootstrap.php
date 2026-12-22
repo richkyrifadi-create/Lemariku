@@ -29,8 +29,21 @@ define('FEEDBACK_RATE_WINDOW_MINUTES', 10);
 
 require_once __DIR__ . '/colors.php';
 
+/** Cookie sesi hanya diberi tanda Secure saat HTTPS, supaya XAMPP lokal tetap jalan. */
+function is_https(): bool
+{
+    $https = strtolower((string) ($_SERVER['HTTPS'] ?? ''));
+    return $https !== '' && $https !== 'off';
+}
+
 if (session_status() === PHP_SESSION_NONE) {
-    session_start();
+    session_start([
+        'use_strict_mode' => 1,      // tolak id sesi yang bukan buatan server
+        'use_only_cookies' => 1,
+        'cookie_httponly' => 1,      // tidak bisa dibaca JavaScript
+        'cookie_samesite' => 'Lax',  // tidak ikut terkirim pada POST dari situs lain
+        'cookie_secure' => is_https() ? 1 : 0,
+    ]);
 }
 
 function db(): PDO
