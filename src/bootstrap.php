@@ -78,10 +78,20 @@ function csrf_token(): string
     return $_SESSION['csrf'];
 }
 
+/**
+ * Token kosong selalu ditolak. Tanpa pemeriksaan itu, sesi yang belum punya
+ * token akan cocok dengan kiriman kosong, karena hash_equals('', '') = true.
+ */
+function csrf_is_valid(mixed $stored, mixed $sent): bool
+{
+    return is_string($stored) && $stored !== ''
+        && is_string($sent) && $sent !== ''
+        && hash_equals($stored, $sent);
+}
+
 function csrf_check(): void
 {
-    $token = $_POST['csrf'] ?? '';
-    if (!is_string($token) || !hash_equals($_SESSION['csrf'] ?? '', $token)) {
+    if (!csrf_is_valid($_SESSION['csrf'] ?? null, $_POST['csrf'] ?? null)) {
         http_response_code(400);
         exit('Token tidak valid. Muat ulang halaman dan coba lagi.');
     }

@@ -80,9 +80,10 @@ php tests/outfit_engine_test.php
 php tests/style_engine_test.php
 php tests/rotation_engine_test.php
 php tests/wardrobe_test.php
+php tests/security_test.php
 ```
 
-Keduanya berjalan tanpa server dan tanpa MySQL; pengujian repository memakai
+Semuanya berjalan tanpa server dan tanpa MySQL; pengujian repository memakai
 SQLite sementara di memori.
 
 ## Keamanan yang sudah diterapkan
