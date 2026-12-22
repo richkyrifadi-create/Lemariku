@@ -47,8 +47,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = 'Deskripsi maksimal ' . FEEDBACK_MESSAGE_MAX . ' karakter.';
     }
 
+    // Urutannya penting: batas pengiriman dan seluruh validasi diperiksa dulu,
+    // foto baru ditulis ke disk paling akhir. Kalau dibalik, kiriman yang
+    // sengaja dibuat gagal tetap meninggalkan foto dan bisa memenuhi disk.
+    $ip = client_ip();
+    if (feedback_rate_exceeded($pdo, $ip)) {
+        $errors = ['Kamu sudah mengirim ' . FEEDBACK_RATE_LIMIT . ' masukan dalam '
+            . FEEDBACK_RATE_WINDOW_MINUTES . ' menit terakhir. Coba lagi nanti.'];
+    }
+
     $image = null;
-    if (isset($_FILES['image']) && $_FILES['image']['error'] !== UPLOAD_ERR_NO_FILE) {
+    if (!$errors && isset($_FILES['image']) && $_FILES['image']['error'] !== UPLOAD_ERR_NO_FILE) {
         [$image, $uploadError] = save_upload(
             $_FILES['image'],
             FEEDBACK_IMAGE_MAX_BYTES,
@@ -59,29 +68,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-    $ip = client_ip();
-    if (!$errors && feedback_rate_exceeded($pdo, $ip)) {
-        $errors[] = 'Kamu sudah mengirim ' . FEEDBACK_RATE_LIMIT . ' masukan dalam '
-            . FEEDBACK_RATE_WINDOW_MINUTES . ' menit terakhir. Coba lagi nanti.';
-        // Foto yang telanjur tersimpan dibuang supaya tidak jadi sampah.
-        delete_image($image);
-        $image = null;
-    }
-
     if (!$errors) {
-        $pdo->prepare(
-            'INSERT INTO feedback (category, name, email, subject, message, image, ip, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
-        )->execute([
-            $form['category'],
-            $form['name'] !== '' ? $form['name'] : null,
-            $form['email'] !== '' ? $form['email'] : null,
-            $form['subject'],
-            $form['message'],
-            $image,
-            $ip !== '' ? $ip : null,
-            date('Y-m-d H:i:s'),
-        ]);
+        try {
+            $pdo->prepare(
+                'INSERT INTO feedback (category, name, email, subject, message, image, ip, created_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+            )->execute([
+                $form['category'],
+                $form['name'] !== '' ? $form['name'] : null,
+                $form['email'] !== '' ? $form['email'] : null,
+                $form['subject'],
+                $form['message'],
+                $image,
+                $ip !== '' ? $ip : null,
+                date('Y-m-d H:i:s'),
+            ]);
+        } catch (Throwable $exception) {
+            delete_image($image); // jangan tinggalkan foto tanpa pemilik
+            throw $exception;
+        }
         // Redirect setelah sukses supaya form kosong lagi dan tidak terkirim dua kali saat refresh.
         flash_set('Terima kasih, masukanmu sudah dikirim.');
         redirect('masukan.php');

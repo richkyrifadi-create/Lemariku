@@ -63,6 +63,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($name === '' || mb_strlen($name) > 120) {
         $errors[] = 'Nama pakaian wajib diisi (maks 120 karakter).';
     }
+    if (mb_strlen($item['brand']) > 80) {
+        $errors[] = 'Merek maksimal 80 karakter.';
+    }
     if (!in_array($item['category_id'], $categoryIds, true)) {
         $errors[] = 'Pilih kategori yang valid.';
     }
@@ -95,8 +98,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = 'Pilih musim yang valid.';
     }
 
+    // Foto baru ditulis ke disk hanya kalau isian lain sudah lolos, supaya
+    // form yang gagal tidak meninggalkan foto tanpa pemilik.
     $newImage = null;
-    if (isset($_FILES['image']) && $_FILES['image']['error'] !== UPLOAD_ERR_NO_FILE) {
+    if (!$errors && isset($_FILES['image']) && $_FILES['image']['error'] !== UPLOAD_ERR_NO_FILE) {
         [$newImage, $uploadError] = save_upload($_FILES['image']);
         if ($uploadError !== null) {
             $errors[] = $uploadError;
@@ -117,18 +122,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'category_id' => $item['category_id'],
         ];
 
-        if ($id > 0) {
-            $data['image'] = $newImage ?? $item['image'];
-            wardrobe_update($pdo, $userId, $id, $data);
-            if ($newImage !== null && $item['image'] !== null) {
-                delete_image($item['image']);
+        $data['image'] = $newImage ?? $item['image'];
+        try {
+            if ($id > 0) {
+                wardrobe_update($pdo, $userId, $id, $data);
+            } else {
+                wardrobe_create($pdo, $userId, $data);
             }
-            flash_set('Pakaian diperbarui.');
-        } else {
-            $data['image'] = $newImage;
-            wardrobe_create($pdo, $userId, $data);
-            flash_set('Pakaian ditambahkan.');
+        } catch (Throwable $exception) {
+            delete_image($newImage);
+            throw $exception;
         }
+
+        // Foto lama dibuang setelah data baru benar-benar tersimpan.
+        if ($id > 0 && $newImage !== null) {
+            delete_image($item['image']);
+        }
+        flash_set($id > 0 ? 'Pakaian diperbarui.' : 'Pakaian ditambahkan.');
         redirect('index.php');
     }
 }
