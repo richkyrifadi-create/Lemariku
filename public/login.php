@@ -26,7 +26,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!auth_attempt($pdo, 'login', $ip, $accountKey)) {
         http_response_code(429);
         $error = 'Terlalu banyak percobaan. Coba lagi dalam ' . AUTH_WINDOW_MINUTES . ' menit.';
-    } elseif ($user && password_verify($password, $user['password_hash'])) {
+    } elseif (password_matches($password, $user['password_hash'] ?? null)) {
+        // Samakan hash lama dengan setelan PHP sekarang, sekaligus menjaga
+        // waktu respons setara dengan email yang tidak terdaftar.
+        if (password_needs_rehash($user['password_hash'], PASSWORD_DEFAULT)) {
+            $pdo->prepare('UPDATE users SET password_hash = ? WHERE id = ?')
+                ->execute([password_hash($password, PASSWORD_DEFAULT), $user['id']]);
+        }
         auth_clear($pdo, $ip, $accountKey);
         session_regenerate_id(true);
         $_SESSION['user_id'] = (int) $user['id'];

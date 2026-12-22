@@ -1,5 +1,6 @@
 <?php
 require __DIR__ . '/../src/bootstrap.php';
+require __DIR__ . '/../src/auth_throttle.php';
 require __DIR__ . '/../src/layout.php';
 
 if (current_user_id() !== null) {
@@ -26,6 +27,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = 'Kata sandi minimal 8 karakter.';
     }
 
+    if (!$errors && !auth_attempt(db(), 'register', client_ip())) {
+        http_response_code(429);
+        $errors[] = 'Terlalu banyak percobaan. Coba lagi dalam ' . AUTH_WINDOW_MINUTES . ' menit.';
+    }
+
     if (!$errors) {
         try {
             $stmt = db()->prepare('INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)');
@@ -37,7 +43,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             redirect('index.php');
         } catch (PDOException $e) {
             if ($e->getCode() === '23000') {
-                $errors[] = 'Email sudah terdaftar.';
+                // Tidak menyebut "sudah terdaftar" secara gamblang. Tanpa verifikasi
+                // email, gagalnya pendaftaran tetap bisa ditebak artinya, jadi
+                // pembatasan percobaan di atas yang menahan penebakan massal.
+                $errors[] = 'Akun tidak bisa dibuat dengan email ini. Kalau itu emailmu, coba masuk.';
             } else {
                 throw $e;
             }

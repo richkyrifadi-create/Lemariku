@@ -75,6 +75,20 @@ check('huruf besar-kecil email tidak membuka jatah baru',
       auth_account_key(null, 'A@T.id') === auth_account_key(null, 'a@t.id'));
 check('email tidak tersimpan apa adanya', !str_contains(auth_account_key(null, 'a@t.id'), 'a@t.id'));
 
+$pdo = throttle_db();
+$lolos = 0;
+for ($i = 0; $i < 15; $i++) {
+    $lolos += (int) auth_attempt($pdo, 'register', '1.1.1.1', '', $now);
+}
+check('pendaftaran dari satu IP dibatasi', $lolos === AUTH_REGISTER_PER_IP, "lolos $lolos");
+check('jatah daftar terpisah dari jatah login', auth_attempt($pdo, 'login', '1.1.1.1', $a, $now));
+
+echo "\n== Kata sandi ==\n";
+$hash = password_hash('benar1234', PASSWORD_DEFAULT);
+check('kata sandi benar diterima', password_matches('benar1234', $hash));
+check('kata sandi salah ditolak', !password_matches('salah1234', $hash));
+check('akun yang tidak ada selalu ditolak', !password_matches('penyama waktu', null));
+
 // --- akhir pengujian ---
 echo "\n" . str_repeat('-', 46) . "\n";
 echo sprintf("  %d lolos, %d gagal\n", $passed, $failed);

@@ -82,3 +82,16 @@ function auth_clear(PDO $pdo, string $ip, string $accountKey): void
     $pdo->prepare("DELETE FROM auth_attempts WHERE action = 'login' AND ip = ? AND account_key = ?")
         ->execute([$ip, $accountKey]);
 }
+
+/**
+ * Periksa kata sandi. Kalau akunnya tidak ada, tetap kerjakan hash seberat
+ * aslinya, supaya lama respons tidak membocorkan email mana yang terdaftar.
+ */
+function password_matches(string $password, ?string $hash): bool
+{
+    if ($hash === null) {
+        password_hash('penyama waktu', PASSWORD_DEFAULT);
+        return false;
+    }
+    return password_verify($password, $hash);
+}
