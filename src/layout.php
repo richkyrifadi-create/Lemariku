@@ -19,6 +19,12 @@ function nav_attrs(string $page): string
     return $active ? ' class="active" aria-current="page"' : '';
 }
 
+/** Alamat berkas aset + waktu ubahnya, supaya browser tidak memakai versi lama. */
+function asset(string $path): string
+{
+    return 'assets/' . $path . '?v=' . (int) @filemtime(dirname(__DIR__) . '/public/assets/' . $path);
+}
+
 function render_header(string $title): void
 {
     $loggedIn = current_user_id() !== null;
@@ -33,7 +39,7 @@ function render_header(string $title): void
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="<?= e(asset('style.css')) ?>">
   <script>document.documentElement.className += ' js';</script>
 </head>
 <body>
@@ -46,7 +52,10 @@ function render_header(string $title): void
       <a<?= nav_attrs('outfit.php') ?> href="outfit.php">Outfit</a>
       <a<?= nav_attrs('riwayat.php') ?> href="riwayat.php">Riwayat</a>
       <a<?= nav_attrs('masukan.php') ?> href="masukan.php">Masukan</a>
-      <a href="logout.php">Keluar</a>
+      <form method="post" action="logout.php">
+        <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+        <button type="submit">Keluar</button>
+      </form>
     <?php else: ?>
       <a<?= nav_attrs('login.php') ?> href="login.php">Masuk</a>
       <a<?= nav_attrs('register.php') ?> href="register.php">Daftar</a>
@@ -68,7 +77,7 @@ function render_footer(): void
 <footer class="sitefoot">
   <p>Dibuat oleh <a href="<?= e(AUTHOR_URL) ?>" target="_blank" rel="noopener noreferrer"><?= e(AUTHOR_NAME) ?></a></p>
 </footer>
-<script src="assets/app.js"></script>
+<script src="<?= e(asset('app.js')) ?>"></script>
 </body>
 </html>
     <?php

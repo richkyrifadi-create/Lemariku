@@ -69,14 +69,25 @@ h1, h2, h3 { margin: 0; letter-spacing: -.02em; }
   border-bottom: 2px solid transparent;
   white-space: nowrap;
 }
+.topbar nav button {
+  padding: 0 0 4px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .14em;
+  white-space: nowrap;
+}
 .topbar nav a.active { font-weight: 800; border-bottom-color: var(--ink); }
 @media (hover: hover) {
-  .topbar nav a:not(.active):hover { border-bottom-color: var(--line); }
+  .topbar nav a:not(.active):hover, .topbar nav button:hover { border-bottom-color: var(--line); }
 }
 @media (max-width: 760px) {
   .topbar { height: 68px; flex-wrap: wrap; }
   .topbar nav { gap: 14px; }
-  .topbar nav a { font-size: 11px; letter-spacing: .1em; }
+  .topbar nav a, .topbar nav button { font-size: 11px; letter-spacing: .1em; }
 }
 
 .container {
