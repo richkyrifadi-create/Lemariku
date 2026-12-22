@@ -69,6 +69,7 @@ h1, h2, h3 { margin: 0; letter-spacing: -.02em; }
   border-bottom: 2px solid transparent;
   white-space: nowrap;
 }
+.topbar nav form { display: flex; }
 .topbar nav button {
   padding: 0 0 4px;
   border: 0;
